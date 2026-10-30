@@ -23,44 +23,35 @@ ni plantillas propias.
 
 ## Estructura del repositorio
 
-El proyecto Django real vive en `hostal_terra/` (carpeta con `manage.py`), no en la raíz:
+El proyecto Django vive directamente en la raíz del repo (carpeta con `manage.py`):
 
 ```
 hostal_terra_app/
-├── models.py, patterns.py        # copias sueltas, idénticas a las de gestion/ (ver nota abajo)
-└── hostal_terra/                 # proyecto Django
-    ├── manage.py
-    ├── requirements.txt
-    ├── .env.example
-    ├── config/                   # settings, urls, wsgi/asgi
-    └── gestion/                  # única app Django del proyecto
-        ├── models.py
-        ├── patterns.py           # Singleton + Observer
-        ├── seguridad.py          # cifrado AES-256-GCM, blind index, validación de RUT
-        ├── signals.py
-        ├── admin.py
-        ├── apps.py
-        └── migrations/
+├── manage.py
+├── requirements.txt
+├── .env.example
+├── config/                   # settings, urls, wsgi/asgi
+└── gestion/                  # única app Django del proyecto
+    ├── models.py
+    ├── patterns.py           # Singleton + Observer
+    ├── seguridad.py          # cifrado AES-256-GCM, blind index, validación de RUT
+    ├── signals.py
+    ├── admin.py
+    ├── apps.py
+    └── migrations/
 ```
 
-**Nota:** `models.py` y `patterns.py` en la raíz del repo son copias byte a byte de
-`hostal_terra/gestion/models.py` y `hostal_terra/gestion/patterns.py`. El código fuente que
-realmente ejecuta Django es el de `hostal_terra/gestion/`; trata esa carpeta como la fuente
-canónica al editar, y si editas una, replica el cambio en la otra (o confirma con el usuario
-si conviene eliminar la copia de la raíz).
+El repositorio usa git (rama `main`), sin remoto configurado todavía.
 
 ## Comandos de desarrollo
 
-Todos los comandos de Django se ejecutan desde `hostal_terra/` (donde está `manage.py`).
+Todos los comandos de Django se ejecutan desde la raíz del repo (donde está `manage.py`).
 
 ```bash
-# entorno virtual está en la raíz del repo (hostal_terra_app/.venv) y aún no tiene
-# las dependencias instaladas
 cd hostal_terra_app
 source .venv/bin/activate
-pip install -r hostal_terra/requirements.txt
+pip install -r requirements.txt
 
-cd hostal_terra
 cp .env.example .env        # ajustar SECRET_KEY, FIELD_ENCRYPTION_KEY, etc.
 
 python manage.py migrate
