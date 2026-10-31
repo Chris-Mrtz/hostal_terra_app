@@ -1,9 +1,19 @@
-# Diseño de la Solución Informática — Hostal Terra
+**INACAP**
+Sede: [SEDE]
+Carrera: [CARRERA] — Asignatura: [ASIGNATURA]
+Proyecto: Hostal Terra — Sistema de Gestión Integral (Proyecto de Título)
+Integrante(s): [NOMBRE(S) INTEGRANTE(S)]
+Docente guía: [NOMBRE DOCENTE GUÍA]
+Fecha / semestre: [FECHA / SEMESTRE]
 
-Proyecto de grado. Sistema de gestión de reservas, huéspedes, habitaciones, pagos, servicios secundarios (POS) y sincronización con Booking.com, construido en Django 5.
+---
+
+# Informe de Diseño de la Solución Informática — Hostal Terra
+
+Informe técnico de diseño correspondiente al Proyecto de Título. Sistema de gestión de reservas, huéspedes, habitaciones, pagos, servicios secundarios (POS) y sincronización con Booking.com, construido en Django 5.
 
 
-> **Nota de actualización.** Esta versión corrige el documento original para que coincida con la implementación real del código en `gestion/`: elimina las referencias a almacenamiento NoSQL/Blob y a archivos de documentos (el proyecto es 100% relacional en 3FN, sin `JSONField`/`FileField`/`ImageField`), documenta los dos patrones GoF realmente implementados (Singleton y Observer), amplía el modelo de datos a las 9 entidades existentes y ajusta los estándares de seguridad a lo que el código aplica hoy (sesiones de Django, no JWT; sin bloqueo de intentos fallidos todavía). Las secciones que describen funcionalidad **aún no construida** se marcan explícitamente como visión objetivo.
+> Este informe describe la arquitectura, el modelo de datos y los estándares de seguridad **tal como están implementados** en el código fuente del proyecto (`gestion/`). Las secciones que describen funcionalidad **aún no construida** se marcan explícitamente como visión objetivo, conforme al avance por pasos numerados definido para el proyecto.
 
 
 ## Paso 1: Arquitectura de la Solución (Modelo 4+1)
@@ -118,7 +128,7 @@ Flujo real implementado (no un webhook externo: la "API de Booking.com" es un mo
 ```
 
 
-> A diferencia del diseño original, **no existe un "Servidor de Archivos" separado**: los documentos de identidad se cifran y se guardan como texto en una columna relacional (`Huesped.num_documento_cifrado`), no como blobs/archivos.
+> **No existe un "Servidor de Archivos" separado**: los documentos de identidad se cifran y se guardan como texto en una columna relacional (`Huesped.num_documento_cifrado`), no como blobs/archivos.
 
 
 ## Paso 2: Diseño de Interfaces de Usuario (UI/UX) — Visión objetivo

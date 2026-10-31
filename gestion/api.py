@@ -1,0 +1,621 @@
+"""
+API REST (Django REST Framework) que consume React. Todas las vistas son CBV.
+
+- Personal (ADMIN y RECEPCIONISTA): sesión de Django + token CSRF.
+- Solo ADMIN: usuarios, auditoría, catálogo, habitaciones y borrado físico.
+- Público: portal del huésped (enlace firmado) y webhook de Booking.com (firma HMAC).
+"""
+import json
+import logging
+
+import django_filters
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from django.db.models import Count, Prefetch, ProtectedError, Q, RestrictedError
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework import mixins, serializers, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import APIException
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+from rest_framework.views import exception_handler as manejador_drf
+
+from . import seguridad, services
+from .models import (
+    BitacoraAuditoria,
+    ConsumoServicio,
+    DocumentoHuesped,
+    EstadoConsumo,
+    EstadoPago,
+    EstadoReserva,
+    FotoServicio,
+    Habitacion,
+    Huesped,
+    LogSincronizacion,
+    Pago,
+    Reserva,
+    ServicioSecundario,
+    TipoDocumento,
+    TipoOperacion,
+)
+from .permissions import EsAdmin, EsPersonal, PermisosPorAccionMixin, es_admin, rol_de
+from .serializers import (
+    BitacoraAuditoriaSerializer,
+    CatalogoPublicoSerializer,
+    CheckinSerializer,
+    ConfirmarConsumoSerializer,
+    ConsumoServicioSerializer,
+    DocumentoHuespedSerializer,
+    EstadoLimpiezaSerializer,
+    FotoServicioSerializer,
+    HabitacionSerializer,
+    HuespedSerializer,
+    LogSincronizacionSerializer,
+    PagoSerializer,
+    PreRegistroSerializer,
+    ReservaDetalleSerializer,
+    ReservaSerializer,
+    ServicioSecundarioSerializer,
+    SolicitudPortalLecturaSerializer,
+    SolicitudPortalSerializer,
+    UsuarioSerializer,
+)
+
+logger = logging.getLogger(__name__)
+User = get_user_model()
+
+
+# ---------------------------------------------------------------------------
+# Errores: las reglas de los modelos (ValidationError de Django) se devuelven como 400
+# ---------------------------------------------------------------------------
+class Conflicto(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "La operación no es posible en el estado actual."
+
+
+def manejador_excepciones(exc, context):
+    if isinstance(exc, DjangoValidationError):
+        detalle = getattr(exc, "message_dict", None) or {"detail": exc.messages}
+        if "__all__" in detalle:
+            detalle["non_field_errors"] = detalle.pop("__all__")
+        exc = serializers.ValidationError(detalle)
+    elif isinstance(exc, DjangoPermissionDenied):
+        exc = Conflicto(str(exc))
+    return manejador_drf(exc, context)
+
+
+# ---------------------------------------------------------------------------
+# Borrado controlado: físico solo sin dependencias (sección 6 de las instrucciones)
+# ---------------------------------------------------------------------------
+class BorradoControladoMixin:
+    alternativa_borrado = ""
+
+    def validar_borrado(self, instancia) -> None:
+        """Reglas previas propias de cada recurso (lanzar Conflicto si no procede)."""
+
+    def ejecutar_borrado(self, instancia) -> None:
+        instancia.delete()
+
+    def destroy(self, request, *args, **kwargs):
+        instancia = self.get_object()
+        self.validar_borrado(instancia)
+        tabla, pk = instancia._meta.db_table, instancia.pk
+        try:
+            with transaction.atomic():
+                self.ejecutar_borrado(instancia)
+        except (RestrictedError, ProtectedError):
+            raise Conflicto(f"No se puede eliminar porque tiene registros asociados. {self.alternativa_borrado}".strip())
+        services.auditar(request.user, f"ELIMINAR_{tabla.upper()}", tabla=tabla, id_registro=pk)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _archivo(contenido: bytes, mime: str, nombre: str, adjunto: bool = True) -> HttpResponse:
+    respuesta = HttpResponse(bytes(contenido), content_type=mime)
+    disposicion = "attachment" if adjunto else "inline"
+    respuesta["Content-Disposition"] = f'{disposicion}; filename="{nombre}"'
+    return respuesta
+
+
+_EXTENSION = {"image/jpeg": "jpg", "image/png": "png", "application/pdf": "pdf"}
+
+
+# ---------------------------------------------------------------------------
+# Sesión y panel del día
+# ---------------------------------------------------------------------------
+class SesionView(APIView):
+    """Usuario y rol actuales, para que React muestre u oculte opciones del menú."""
+
+    def get(self, request):
+        u = request.user
+        return Response({
+            "usuario": u.username,
+            "nombre": u.get_full_name() or u.username,
+            "rol": rol_de(u),
+            "es_admin": es_admin(u),
+        })
+
+
+class PanelDiaView(APIView):
+    """Llegadas y salidas de hoy (RF-15) y huéspedes alojados."""
+
+    def get(self, request):
+        hoy = timezone.localdate()
+        base = Reserva.objects.select_related("huesped", "habitacion")
+        llegadas = base.filter(fecha_inicio=hoy, estado_reserva__in=(EstadoReserva.PENDIENTE, EstadoReserva.CONFIRMADA))
+        salidas = base.filter(fecha_fin__lte=hoy, estado_reserva=EstadoReserva.CHECKIN)
+        alojados = base.filter(estado_reserva=EstadoReserva.CHECKIN)
+        # Dos conteos en una sola consulta (sección 11: aggregate + Count con filtro).
+        totales = Reserva.objects.aggregate(
+            llegadas=Count("id", filter=Q(fecha_inicio=hoy, estado_reserva__in=(EstadoReserva.PENDIENTE, EstadoReserva.CONFIRMADA))),
+            salidas=Count("id", filter=Q(fecha_fin__lte=hoy, estado_reserva=EstadoReserva.CHECKIN)),
+        )
+        return Response({
+            "fecha": hoy,
+            "totales": totales,
+            "llegadas": ReservaSerializer(llegadas, many=True).data,
+            "salidas": ReservaSerializer(salidas, many=True).data,
+            "alojados": ReservaSerializer(alojados, many=True).data,
+        })
+
+
+# ---------------------------------------------------------------------------
+# Habitaciones
+# ---------------------------------------------------------------------------
+class HabitacionViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets.ModelViewSet):
+    queryset = Habitacion.objects.all()
+    serializer_class = HabitacionSerializer
+    permisos_por_accion = {
+        "list": [EsPersonal], "retrieve": [EsPersonal], "estado_limpieza": [EsPersonal], "*": [EsAdmin],
+    }
+    filterset_fields = ("tipo_habitacion", "estado_limpieza", "disponible")
+    ordering_fields = ("numero", "precio_noche")
+    alternativa_borrado = "Márquela como no disponible."
+
+    @action(detail=True, methods=["post"], url_path="estado-limpieza", serializer_class=EstadoLimpiezaSerializer)
+    def estado_limpieza(self, request, pk=None):
+        habitacion = self.get_object()
+        datos = EstadoLimpiezaSerializer(data=request.data)
+        datos.is_valid(raise_exception=True)
+        habitacion.estado_limpieza = datos.validated_data["estado_limpieza"]
+        habitacion.save(update_fields=["estado_limpieza"])
+        return Response(HabitacionSerializer(habitacion).data)
+
+
+# ---------------------------------------------------------------------------
+# Huéspedes y documentos
+# ---------------------------------------------------------------------------
+class HuespedFilter(django_filters.FilterSet):
+    documento = django_filters.CharFilter(method="por_documento", label="N° de documento (búsqueda exacta)")
+
+    class Meta:
+        model = Huesped
+        fields = ("tipo_documento", "anonimizado", "consentimiento_ley")
+
+    def por_documento(self, queryset, name, valor):
+        """Busca por el hash: el número nunca se compara en claro en la base de datos."""
+        hashes = []
+        for tipo in TipoDocumento.values:
+            try:
+                hashes.append(seguridad.hash_documento(tipo, seguridad.normalizar_documento(tipo, valor)))
+            except DjangoValidationError:
+                continue
+        return queryset.filter(documento_hash__in=hashes)
+
+
+class HuespedViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets.ModelViewSet):
+    queryset = Huesped.objects.all()
+    serializer_class = HuespedSerializer
+    permisos_por_accion = {"destroy": [EsAdmin], "anonimizar": [EsAdmin], "*": [EsPersonal]}
+    filterset_class = HuespedFilter
+    search_fields = ("nombres", "apellidos", "email")
+    ordering_fields = ("apellidos", "nombres", "fecha_retencion_max")
+    alternativa_borrado = "Sus datos se anonimizarán al cumplirse 1 año desde su último check-out."
+
+    def perform_create(self, serializer):
+        services.auditar(self.request.user, "CREAR_HUESPED", serializer.save())
+
+    def perform_update(self, serializer):
+        services.auditar(self.request.user, "EDITAR_HUESPED", serializer.save())
+
+    def ejecutar_borrado(self, instancia):
+        if instancia.documentos.exists():
+            raise RestrictedError("tiene documentos", set())
+        instancia.delete()
+
+    @action(detail=True, methods=["post"])
+    def anonimizar(self, request, pk=None):
+        huesped = self.get_object()
+        if huesped.reservas.filter(estado_reserva__in=(EstadoReserva.PENDIENTE, EstadoReserva.CONFIRMADA, EstadoReserva.CHECKIN)).exists():
+            raise Conflicto("El huésped tiene reservas activas.")
+        huesped.anonimizar()
+        services.auditar(request.user, "ANONIMIZAR_HUESPED", huesped)
+        return Response(HuespedSerializer(huesped).data)
+
+
+class DocumentoHuespedViewSet(
+    PermisosPorAccionMixin, BorradoControladoMixin, mixins.CreateModelMixin, mixins.ListModelMixin,
+    mixins.RetrieveModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet,
+):
+    # El binario nunca se carga al listar: solo al descargar.
+    queryset = DocumentoHuesped.objects.defer("contenido_cifrado").select_related("huesped", "reserva")
+    serializer_class = DocumentoHuespedSerializer
+    permisos_por_accion = {"destroy": [EsAdmin], "*": [EsPersonal]}
+    filterset_fields = ("huesped", "reserva", "tipo")
+
+    def perform_create(self, serializer):
+        services.auditar(self.request.user, "CARGAR_DOCUMENTO", serializer.save())
+
+    @action(detail=True, methods=["get"])
+    def descargar(self, request, pk=None):
+        documento = get_object_or_404(DocumentoHuesped, pk=pk)
+        contenido = documento.obtener_contenido()
+        services.auditar(request.user, "DESCARGAR_DOCUMENTO", documento)
+        respuesta = _archivo(contenido, documento.tipo_mime, f"{documento.tipo.lower()}_{documento.pk}.{_EXTENSION[documento.tipo_mime]}")
+        respuesta["Cache-Control"] = "no-store"
+        return respuesta
+
+
+# ---------------------------------------------------------------------------
+# Reservas
+# ---------------------------------------------------------------------------
+class ReservaFilter(django_filters.FilterSet):
+    desde = django_filters.DateFilter(field_name="fecha_fin", lookup_expr="gt", label="Estadías que terminan después de")
+    hasta = django_filters.DateFilter(field_name="fecha_inicio", lookup_expr="lt", label="Estadías que empiezan antes de")
+
+    class Meta:
+        model = Reserva
+        fields = ("estado_reserva", "canal_origen", "habitacion", "huesped")
+
+
+class ReservaViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets.ModelViewSet):
+    queryset = Reserva.objects.select_related("huesped", "habitacion", "usuario_crea")
+    permisos_por_accion = {"destroy": [EsAdmin], "*": [EsPersonal]}
+    filterset_class = ReservaFilter
+    search_fields = ("codigo_reserva", "id_externo_booking", "huesped__nombres", "huesped__apellidos", "huesped__email")
+    ordering_fields = ("fecha_inicio", "fecha_fin", "estado_reserva")
+    alternativa_borrado = "Cancele la reserva."
+
+    def get_serializer_class(self):
+        if self.action == "retrieve":
+            return ReservaDetalleSerializer
+        if self.action == "checkin":
+            return CheckinSerializer
+        return ReservaSerializer
+
+    def perform_create(self, serializer):
+        services.auditar(self.request.user, "CREAR_RESERVA", serializer.save())
+
+    def perform_update(self, serializer):
+        services.auditar(self.request.user, "EDITAR_RESERVA", serializer.save())
+
+    def validar_borrado(self, instancia):
+        if instancia.estado_reserva != EstadoReserva.CANCELADA:
+            raise Conflicto("Solo se elimina una reserva cancelada. Cancélela primero (libera las fechas en Booking.com).")
+
+    def ejecutar_borrado(self, instancia):
+        if instancia.pagos.exists() or instancia.consumos.exists() or instancia.documentos.exists():
+            raise RestrictedError("tiene pagos, consumos o documentos", set())
+        instancia.delete()
+
+    def _transicion(self, request, metodo: str, accion: str):
+        reserva = self.get_object()
+        getattr(reserva, metodo)()
+        services.auditar(request.user, accion, reserva)
+        return Response(ReservaDetalleSerializer(reserva, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"])
+    def confirmar(self, request, pk=None):
+        return self._transicion(request, "confirmar", "CONFIRMAR_RESERVA")
+
+    @action(detail=True, methods=["post"])
+    def cancelar(self, request, pk=None):
+        return self._transicion(request, "cancelar", "CANCELAR_RESERVA")
+
+    @action(detail=True, methods=["post"])
+    def checkin(self, request, pk=None):
+        reserva = self.get_object()
+        datos = CheckinSerializer(data=request.data)
+        datos.is_valid(raise_exception=True)
+        services.realizar_checkin(reserva, datos.validated_data["firma"], request.user)
+        return Response(ReservaDetalleSerializer(reserva, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"])
+    def checkout(self, request, pk=None):
+        reserva = self.get_object()
+        services.realizar_checkout(reserva, request.user)
+        return Response(ReservaDetalleSerializer(reserva, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"], url_path="enlace-portal")
+    def enlace_portal(self, request, pk=None):
+        reserva = self.get_object()
+        if reserva.estado_reserva not in (EstadoReserva.PENDIENTE, EstadoReserva.CONFIRMADA):
+            raise Conflicto("El enlace de pre-registro solo se genera antes del check-in.")
+        token = services.generar_token_portal(reserva)
+        services.auditar(request.user, "GENERAR_ENLACE_PORTAL", reserva)
+        return Response({
+            "url": request.build_absolute_uri(reverse("portal", args=[token])),
+            "valido_hasta": reserva.fecha_fin,
+        })
+
+
+# ---------------------------------------------------------------------------
+# Pagos y comprobante
+# ---------------------------------------------------------------------------
+class PagoViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets.ModelViewSet):
+    queryset = Pago.objects.select_related("reserva", "reserva__huesped", "reserva__habitacion")
+    serializer_class = PagoSerializer
+    permisos_por_accion = {"destroy": [EsAdmin], "*": [EsPersonal]}
+    filterset_fields = ("reserva", "estado_pago", "metodo_pago")
+    search_fields = ("num_comprobante", "reserva__codigo_reserva")
+    ordering_fields = ("fecha_pago", "monto_total")
+
+    def perform_create(self, serializer):
+        services.auditar(self.request.user, "REGISTRAR_PAGO", serializer.save())
+
+    def perform_update(self, serializer):
+        services.auditar(self.request.user, "EDITAR_PAGO", serializer.save())
+
+    def validar_borrado(self, instancia):
+        if instancia.estado_pago == EstadoPago.PAGADO:
+            raise Conflicto("Un pago pagado no se elimina: anúlelo.")
+
+    @action(detail=True, methods=["post"])
+    def anular(self, request, pk=None):
+        pago = self.get_object()
+        pago.anular()
+        services.auditar(request.user, "ANULAR_PAGO", pago)
+        return Response(PagoSerializer(pago).data)
+
+    @action(detail=True, methods=["get"])
+    def comprobante(self, request, pk=None):
+        pago = self.get_object()
+        if pago.estado_pago == EstadoPago.PENDIENTE:
+            raise Conflicto("El comprobante se emite cuando el pago está pagado.")
+        services.auditar(request.user, "EMITIR_COMPROBANTE", pago)
+        return _archivo(services.generar_comprobante_pdf(pago), "application/pdf", f"{pago.num_comprobante}.pdf")
+
+
+# ---------------------------------------------------------------------------
+# Catálogo y punto de venta
+# ---------------------------------------------------------------------------
+class ServicioSecundarioViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets.ModelViewSet):
+    queryset = ServicioSecundario.objects.prefetch_related(
+        Prefetch("fotos", queryset=FotoServicio.objects.defer("contenido"))
+    )
+    serializer_class = ServicioSecundarioSerializer
+    permisos_por_accion = {"list": [EsPersonal], "retrieve": [EsPersonal], "*": [EsAdmin]}
+    filterset_fields = ("categoria", "activo")
+    search_fields = ("nombre_producto",)
+    alternativa_borrado = "Desactívelo."
+
+    def ejecutar_borrado(self, instancia):
+        if instancia.consumos.exists():
+            raise RestrictedError("tiene consumos", set())
+        instancia.fotos.all().delete()  # las fotos son parte del producto
+        instancia.delete()
+
+    @action(detail=True, methods=["post"], serializer_class=FotoServicioSerializer)
+    def fotos(self, request, pk=None):
+        servicio = self.get_object()
+        datos = FotoServicioSerializer(data=request.data, context={"request": request, "servicio": servicio})
+        datos.is_valid(raise_exception=True)
+        datos.save()
+        return Response(datos.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["delete"], url_path=r"fotos/(?P<foto_id>\d+)")
+    def borrar_foto(self, request, pk=None, foto_id=None):
+        get_object_or_404(FotoServicio, pk=foto_id, servicio_id=pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ConsumoServicioViewSet(
+    PermisosPorAccionMixin, BorradoControladoMixin, mixins.CreateModelMixin, mixins.ListModelMixin,
+    mixins.RetrieveModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet,
+):
+    """Ventas, arriendos y solicitudes. El estado solo cambia con las acciones."""
+
+    queryset = ConsumoServicio.objects.select_related("servicio", "reserva")
+    serializer_class = ConsumoServicioSerializer
+    permisos_por_accion = {"destroy": [EsAdmin], "*": [EsPersonal]}
+    filterset_fields = ("estado", "tipo_operacion", "reserva", "servicio", "servicio__categoria")
+    ordering_fields = ("fecha_solicitud",)
+
+    def perform_create(self, serializer):
+        services.auditar(self.request.user, "REGISTRAR_CONSUMO", serializer.save())
+
+    def validar_borrado(self, instancia):
+        if instancia.estado in (EstadoConsumo.CONFIRMADO, EstadoConsumo.DEVUELTO):
+            raise Conflicto("Una venta o arriendo concretado no se elimina.")
+
+    def _accion(self, request, metodo: str, accion: str, **kwargs):
+        consumo = self.get_object()
+        getattr(consumo, metodo)(**kwargs)
+        services.auditar(request.user, accion, consumo)
+        return Response(ConsumoServicioSerializer(consumo).data)
+
+    @action(detail=True, methods=["post"], serializer_class=ConfirmarConsumoSerializer)
+    def confirmar(self, request, pk=None):
+        datos = ConfirmarConsumoSerializer(data=request.data)
+        datos.is_valid(raise_exception=True)
+        return self._accion(request, "confirmar", "CONFIRMAR_CONSUMO", tipo_operacion=datos.validated_data.get("tipo_operacion"))
+
+    @action(detail=True, methods=["post"])
+    def rechazar(self, request, pk=None):
+        return self._accion(request, "rechazar", "RECHAZAR_CONSUMO")
+
+    @action(detail=True, methods=["post"])
+    def devolver(self, request, pk=None):
+        return self._accion(request, "registrar_devolucion", "DEVOLVER_ARRIENDO")
+
+
+class FotoPublicaView(APIView):
+    """Foto del catálogo (pública solo si el producto está activo)."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request, pk):
+        foto = get_object_or_404(FotoServicio, pk=pk, servicio__activo=True)
+        respuesta = _archivo(foto.contenido, foto.tipo_mime, f"foto_{foto.pk}.{_EXTENSION[foto.tipo_mime]}", adjunto=False)
+        respuesta["Cache-Control"] = "public, max-age=3600"
+        return respuesta
+
+
+# ---------------------------------------------------------------------------
+# Trazabilidad y usuarios
+# ---------------------------------------------------------------------------
+class LogSincronizacionViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = LogSincronizacion.objects.select_related("reserva")
+    serializer_class = LogSincronizacionSerializer
+    filterset_fields = ("estado_sync", "direccion", "reserva")
+
+
+class BitacoraFilter(django_filters.FilterSet):
+    desde = django_filters.DateFilter(field_name="fecha_hora", lookup_expr="date__gte")
+    hasta = django_filters.DateFilter(field_name="fecha_hora", lookup_expr="date__lte")
+
+    class Meta:
+        model = BitacoraAuditoria
+        fields = ("usuario", "tabla_afectada", "accion_realizada")
+
+
+class BitacoraAuditoriaViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = BitacoraAuditoria.objects.select_related("usuario")
+    serializer_class = BitacoraAuditoriaSerializer
+    permission_classes = [EsAdmin]
+    filterset_class = BitacoraFilter
+
+
+class UsuarioViewSet(viewsets.ModelViewSet):
+    queryset = User.objects.select_related("perfil").order_by("username")
+    serializer_class = UsuarioSerializer
+    permission_classes = [EsAdmin]
+    filterset_fields = ("is_active", "perfil__rol")
+    search_fields = ("username", "first_name", "last_name", "email")
+
+    def perform_create(self, serializer):
+        services.auditar(self.request.user, "CREAR_USUARIO", serializer.save())
+
+    def perform_update(self, serializer):
+        services.auditar(self.request.user, "EDITAR_USUARIO", serializer.save())
+
+    def destroy(self, request, *args, **kwargs):
+        """Los usuarios no se borran (la bitácora los referencia): se desactivan."""
+        usuario = self.get_object()
+        if usuario.pk == request.user.pk:
+            raise Conflicto("No puede desactivar su propia cuenta.")
+        usuario.is_active = False
+        usuario.save(update_fields=["is_active"])
+        services.auditar(request.user, "DESACTIVAR_USUARIO", usuario)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------------------
+# Portal del huésped (público, con enlace firmado)
+# ---------------------------------------------------------------------------
+class PortalBaseView(APIView):
+    authentication_classes = []  # sin sesión: no hay cookie que robar ni CSRF que aplicar
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "portal"
+
+    def reserva(self, token: str) -> Reserva:
+        try:
+            return services.reserva_desde_token(token)
+        except services.EnlaceInvalido as exc:
+            raise Http404(str(exc))
+
+
+class PortalResumenView(PortalBaseView):
+    def get(self, request, token):
+        r = self.reserva(token)
+        return Response({
+            "codigo_reserva": r.codigo_reserva,
+            "huesped": r.huesped.nombres,
+            "habitacion": r.habitacion.numero,
+            "fecha_inicio": r.fecha_inicio,
+            "fecha_fin": r.fecha_fin,
+            "preregistro_abierto": r.estado_reserva in (EstadoReserva.PENDIENTE, EstadoReserva.CONFIRMADA),
+            "preregistro_completo": r.huesped.consentimiento_ley and r.huesped.tiene_documento,
+        })
+
+
+class PortalPreRegistroView(PortalBaseView):
+    def post(self, request, token):
+        reserva = self.reserva(token)
+        datos = PreRegistroSerializer(data=request.data)
+        datos.is_valid(raise_exception=True)
+        services.aplicar_preregistro(reserva, datos.validated_data)
+        return Response({"detalle": "Pre-registro completado. Al llegar solo deberá firmar."}, status=status.HTTP_201_CREATED)
+
+
+class PortalCatalogoView(PortalBaseView):
+    def get(self, request, token):
+        self.reserva(token)
+        servicios = ServicioSecundario.objects.filter(activo=True).prefetch_related(
+            Prefetch("fotos", queryset=FotoServicio.objects.only("id", "servicio_id", "orden"))
+        )
+        return Response(CatalogoPublicoSerializer(servicios, many=True).data)
+
+
+class PortalSolicitudesView(PortalBaseView):
+    def get(self, request, token):
+        reserva = self.reserva(token)
+        solicitudes = reserva.consumos.select_related("servicio").order_by("-fecha_solicitud")
+        return Response(SolicitudPortalLecturaSerializer(solicitudes, many=True).data)
+
+    def post(self, request, token):
+        reserva = self.reserva(token)
+        datos = SolicitudPortalSerializer(data=request.data)
+        datos.is_valid(raise_exception=True)
+        if reserva.consumos.filter(estado=EstadoConsumo.PENDIENTE).count() >= 10:
+            raise Conflicto("Tiene 10 solicitudes pendientes; recepción las atenderá pronto.")
+        consumo = ConsumoServicio(
+            reserva=reserva, servicio=datos.validated_data["servicio"], cantidad=datos.validated_data["cantidad"],
+            tipo_operacion=TipoOperacion.SOLICITUD_HUESPED,
+        )
+        consumo.save()
+        return Response(SolicitudPortalLecturaSerializer(consumo).data, status=status.HTTP_201_CREATED)
+
+
+# ---------------------------------------------------------------------------
+# Webhook de Booking.com (RF-04, RNF-SEG-09)
+# ---------------------------------------------------------------------------
+class WebhookBookingView(APIView):
+    """
+    Recibe avisos firmados: cabecera X-Booking-Firma = "sha256=" + HMAC-SHA256(cuerpo, BOOKING_WEBHOOK_SECRET).
+    Sin firma válida se rechaza (401) sin tocar la base de datos.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "webhook"
+    MAX_BYTES = 64 * 1024
+
+    def post(self, request):
+        if not settings.BOOKING_WEBHOOK_SECRET:
+            logger.error("Webhook de Booking.com recibido sin BOOKING_WEBHOOK_SECRET configurado.")
+            return Response({"detalle": "Webhook no configurado."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        cuerpo = request.body
+        if len(cuerpo) > self.MAX_BYTES:
+            return Response({"detalle": "Aviso demasiado grande."}, status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
+        if not seguridad.verificar_firma_hmac(cuerpo, request.headers.get("X-Booking-Firma", ""), settings.BOOKING_WEBHOOK_SECRET):
+            logger.warning("Webhook de Booking.com con firma inválida desde %s", seguridad.ip_cliente(request))
+            return Response({"detalle": "Firma inválida."}, status=status.HTTP_401_UNAUTHORIZED)
+        try:
+            aviso = json.loads(cuerpo)
+            if not isinstance(aviso, dict):
+                raise ValueError
+        except ValueError:
+            return Response({"detalle": "JSON inválido."}, status=status.HTTP_400_BAD_REQUEST)
+        codigo, mensaje = services.procesar_aviso_booking(aviso)
+        return Response({"detalle": mensaje}, status=codigo)
