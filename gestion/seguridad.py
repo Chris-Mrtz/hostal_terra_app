@@ -1,18 +1,23 @@
 """
 Utilidades de seguridad para datos personales (Leyes N° 19.628 y N° 21.719).
 
-- Cifrado simétrico AES-256-GCM (autenticado) para el número de documento.
+- Cifrado simétrico AES-256-GCM (autenticado) para el número de documento,
+  los escaneos de identidad y las firmas (RNF-SEG-03).
 - "Blind index" (HMAC-SHA256) para buscar/evitar duplicados sin descifrar.
 - Normalización y validación de RUT (módulo 11), Pasaporte y DNI.
+- Validación de archivos cargados por su contenido y tamaño (RNF-SEG-08).
 
 Nota: Fernet usa AES-128; por eso se emplea AES-256-GCM directamente.
 """
 import base64
 import hashlib
 import hmac
+import io
 import os
 import re
 from itertools import cycle
+
+from PIL import Image
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from django.conf import settings
@@ -42,6 +47,85 @@ def descifrar(token: str) -> str:
     datos = base64.urlsafe_b64decode(token.encode())
     nonce, cifrado = datos[:12], datos[12:]
     return AESGCM(_clave()).decrypt(nonce, cifrado, _CONTEXTO_CIFRADO).decode()
+
+
+def cifrar_bytes(datos: bytes, contexto: bytes) -> bytes:
+    """Cifra un binario. Devuelve nonce (12 bytes) || ciphertext || tag."""
+    nonce = os.urandom(12)
+    return nonce + AESGCM(_clave()).encrypt(nonce, datos, contexto)
+
+
+def descifrar_bytes(blob: bytes, contexto: bytes) -> bytes:
+    blob = bytes(blob)  # PostgreSQL entrega memoryview
+    return AESGCM(_clave()).decrypt(blob[:12], blob[12:], contexto)
+
+
+# ---------------------------------------------------------------------------
+# Archivos cargados (escaneos, firmas y fotos)
+# ---------------------------------------------------------------------------
+MIME_JPEG, MIME_PNG, MIME_PDF = "image/jpeg", "image/png", "application/pdf"
+_FIRMAS_BINARIAS = (
+    (b"\xff\xd8\xff", MIME_JPEG),
+    (b"\x89PNG\r\n\x1a\n", MIME_PNG),
+    (b"%PDF-", MIME_PDF),
+)
+_FORMATO_PILLOW = {MIME_JPEG: "JPEG", MIME_PNG: "PNG"}
+
+
+def validar_archivo(contenido: bytes, permitidos: tuple[str, ...]) -> str:
+    """
+    Valida un archivo por su CONTENIDO (no por su nombre ni por el Content-Type
+    que envía el navegador) y devuelve su tipo MIME real.
+    """
+    if not contenido:
+        raise ValidationError("El archivo está vacío.")
+    maximo = settings.ARCHIVO_MAX_BYTES
+    if len(contenido) > maximo:
+        raise ValidationError(f"El archivo supera el máximo de {maximo // (1024 * 1024)} MB.")
+
+    mime = next((m for firma, m in _FIRMAS_BINARIAS if contenido.startswith(firma)), None)
+    if mime not in permitidos:
+        nombres = ", ".join(m.split("/")[1].upper() for m in permitidos)
+        raise ValidationError(f"Formato no permitido. Use: {nombres}.")
+
+    if mime in _FORMATO_PILLOW:
+        try:
+            with Image.open(io.BytesIO(contenido)) as img:
+                formato = img.format
+                img.verify()  # detecta imágenes truncadas o corruptas
+        except Exception as exc:  # incluye DecompressionBombError
+            raise ValidationError("La imagen está dañada o no es válida.") from exc
+        if formato != _FORMATO_PILLOW[mime]:
+            raise ValidationError("El contenido de la imagen no coincide con su formato.")
+    elif b"%%EOF" not in contenido[-2048:]:
+        raise ValidationError("El PDF está incompleto o dañado.")
+    return mime
+
+
+def ip_cliente(request) -> str:
+    """
+    IP real del cliente. Detrás de N proxies de confianza (Render = 1) se toma la
+    N-ésima IP desde la derecha de X-Forwarded-For: las de la izquierda las puede
+    falsificar el cliente.
+    """
+    n = settings.NUM_PROXIES
+    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if n and xff:
+        ips = [ip.strip() for ip in xff.split(",") if ip.strip()]
+        if len(ips) >= n:
+            return ips[-n]
+    return request.META.get("REMOTE_ADDR", "")
+
+
+def firma_hmac(cuerpo: bytes, secreto: str) -> str:
+    return hmac.new(secreto.encode(), cuerpo, hashlib.sha256).hexdigest()
+
+
+def verificar_firma_hmac(cuerpo: bytes, firma_recibida: str, secreto: str) -> bool:
+    """Compara en tiempo constante. Formato esperado de la cabecera: 'sha256=<hex>'."""
+    if not secreto or not firma_recibida.startswith("sha256="):
+        return False
+    return hmac.compare_digest(firma_hmac(cuerpo, secreto), firma_recibida.removeprefix("sha256="))
 
 
 def hash_documento(tipo: str, numero_normalizado: str) -> str:

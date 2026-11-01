@@ -1,5 +1,6 @@
-"""Admin de Django: permite verificar el modelo desde ya (las vistas llegan en el PASO 2-3)."""
+"""Admin de Django: puede realizar todas las operaciones CRUD sobre los modelos de la app `gestion`."""
 from django import forms
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
@@ -8,6 +9,8 @@ from django.core.exceptions import ValidationError
 from .models import (
     BitacoraAuditoria,
     ConsumoServicio,
+    DocumentoHuesped,
+    FotoServicio,
     Habitacion,
     Huesped,
     LogSincronizacion,
@@ -51,12 +54,13 @@ class HuespedAdminForm(forms.ModelForm):
         label="N° de documento",
         max_length=30,
         required=False,
-        help_text="Se almacena cifrado (AES-256-GCM). En edición, déjelo vacío para no cambiarlo.",
+        help_text="Se almacena cifrado (AES-256-GCM). Opcional al crear; obligatorio para el check-in. "
+        "En edición, déjelo vacío para no cambiarlo.",
     )
 
     class Meta:
         model = Huesped
-        exclude = ("num_documento_cifrado", "documento_hash")
+        exclude = ("num_documento_cifrado",)
 
     def clean(self):
         cleaned = super().clean()
@@ -74,9 +78,7 @@ class HuespedAdminForm(forms.ModelForm):
                 )
                 if duplicado:
                     self.add_error("numero_documento", "Ya existe un huésped con este documento.")
-        elif not self.instance.pk:
-            self.add_error("numero_documento", "Este campo es obligatorio.")
-        elif tipo and tipo != self.instance.tipo_documento:
+        elif self.instance.pk and self.instance.documento_hash and tipo and tipo != self.instance.tipo_documento:
             self.add_error("numero_documento", "Ingrese el número al cambiar el tipo de documento.")
         return cleaned
 
@@ -84,17 +86,89 @@ class HuespedAdminForm(forms.ModelForm):
 @admin.register(Huesped)
 class HuespedAdmin(admin.ModelAdmin):
     form = HuespedAdminForm
-    list_display = ("nombre_completo", "tipo_documento", "documento_enmascarado", "nacionalidad", "consentimiento_ley")
+    list_display = (
+        "nombre_completo", "tipo_documento", "documento_enmascarado",
+        "nacionalidad", "fecha_retencion_max", "anonimizado",
+    )
     search_fields = ("nombres", "apellidos", "email")
-    list_filter = ("tipo_documento", "consentimiento_ley")
+    list_filter = ("tipo_documento", "anonimizado")
+    readonly_fields = ("fecha_consentimiento", "anonimizado", "fecha_anonimizacion")
+
+
+# --- Archivos binarios: el archivo se sube con un campo de FORMULARIO ----------
+# (forms.FileField solo transporta el upload; en la BD se guarda como BinaryField).
+class CargaArchivoForm(forms.ModelForm):
+    archivo = forms.FileField(label="Archivo")
+
+    def clean(self):
+        cleaned = super().clean()
+        archivo = cleaned.get("archivo")
+        if archivo:
+            if archivo.size > settings.ARCHIVO_MAX_BYTES:
+                self.add_error("archivo", f"Máximo {settings.ARCHIVO_MAX_BYTES // (1024 * 1024)} MB.")
+                return cleaned
+            for campo, valor in cleaned.items():
+                if campo != "archivo":
+                    setattr(self.instance, campo, valor)
+            try:
+                self.instance.cargar(archivo.read())
+            except ValidationError as exc:
+                self.add_error("archivo", exc)
+        return cleaned
+
+
+class DocumentoHuespedForm(CargaArchivoForm):
+    class Meta:
+        model = DocumentoHuesped
+        fields = ("huesped", "reserva", "tipo")
+
+
+class FotoServicioForm(CargaArchivoForm):
+    class Meta:
+        model = FotoServicio
+        fields = ("servicio", "orden")
+
+
+class ArchivoAdmin(admin.ModelAdmin):
+    """Alta con carga de archivo; luego solo lectura (los archivos no se editan)."""
+
+    readonly_fields = ("tipo_mime", "tamano_bytes", "hash_sha256", "fecha_carga")
+    columna_binaria = ""
+
+    def get_queryset(self, request):
+        # No traer el binario al listar: solo se lee al descargarlo.
+        return super().get_queryset(request).defer(self.columna_binaria)
+
+    def has_change_permission(self, request, obj=None):
+        return obj is None and super().has_change_permission(request, obj)
+
+
+@admin.register(DocumentoHuesped)
+class DocumentoHuespedAdmin(ArchivoAdmin):
+    form = DocumentoHuespedForm
+    columna_binaria = "contenido_cifrado"
+    list_display = ("huesped", "tipo", "reserva", "tipo_mime", "tamano_bytes", "fecha_carga")
+    list_filter = ("tipo", "tipo_mime")
+    autocomplete_fields = ("huesped",)
+
+
+@admin.register(FotoServicio)
+class FotoServicioAdmin(ArchivoAdmin):
+    form = FotoServicioForm
+    columna_binaria = "contenido"
+    list_display = ("servicio", "orden", "tipo_mime", "tamano_bytes", "fecha_carga")
 
 
 # --- Reservas ---------------------------------------------------------------
 @admin.register(Reserva)
 class ReservaAdmin(admin.ModelAdmin):
-    list_display = ("codigo_reserva", "huesped", "habitacion", "fecha_inicio", "fecha_fin", "canal_origen", "estado_reserva")
+    list_display = (
+        "codigo_reserva", "huesped", "habitacion", "fecha_inicio", "fecha_fin",
+        "cantidad_huespedes", "canal_origen", "estado_reserva",
+    )
     list_filter = ("estado_reserva", "canal_origen", "habitacion")
-    search_fields = ("codigo_reserva", "huesped__nombres", "huesped__apellidos")
+    list_select_related = ("huesped", "habitacion")
+    search_fields = ("codigo_reserva", "id_externo_booking", "huesped__nombres", "huesped__apellidos")
     readonly_fields = ("codigo_reserva", "usuario_crea")
     date_hierarchy = "fecha_inicio"
 
@@ -119,9 +193,10 @@ class ServicioSecundarioAdmin(admin.ModelAdmin):
 
 @admin.register(ConsumoServicio)
 class ConsumoServicioAdmin(admin.ModelAdmin):
-    list_display = ("servicio", "tipo_operacion", "cantidad", "subtotal", "reserva", "fecha_solicitud")
-    list_filter = ("tipo_operacion", "servicio__categoria")
-    readonly_fields = ("subtotal",)
+    list_display = ("servicio", "tipo_operacion", "estado", "cantidad", "subtotal", "reserva", "fecha_solicitud")
+    list_filter = ("estado", "tipo_operacion", "servicio__categoria")
+    list_select_related = ("servicio", "reserva")
+    readonly_fields = ("subtotal", "fecha_devolucion")
 
 
 # --- Tablas de trazabilidad: solo lectura ------------------------------------
@@ -138,8 +213,8 @@ class SoloLecturaAdmin(admin.ModelAdmin):
 
 @admin.register(LogSincronizacion)
 class LogSincronizacionAdmin(SoloLecturaAdmin):
-    list_display = ("fecha_hora", "canal_externo", "codigo_http", "estado_sync", "reserva", "mensaje_detalle")
-    list_filter = ("estado_sync", "canal_externo")
+    list_display = ("fecha_hora", "direccion", "codigo_http", "estado_sync", "reserva", "mensaje_detalle")
+    list_filter = ("estado_sync", "direccion")
 
 
 @admin.register(BitacoraAuditoria)

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Hostal Terra{% endblock %}
+{% block contenido %}
+{# Contexto de sesión: el menú depende del rol. El servidor también bloquea por rol. #}
+<nav class="navbar navbar-expand bg-white border-bottom px-3">
+  <span class="navbar-brand">Hostal Terra</span>
+  <ul class="navbar-nav me-auto">
+    <li class="nav-item"><span class="nav-link">Panel del día</span></li>
+    <li class="nav-item"><span class="nav-link">Calendario</span></li>
+    <li class="nav-item"><span class="nav-link">Reservas</span></li>
+    <li class="nav-item"><span class="nav-link">Punto de venta</span></li>
+    {% if es_admin %}
+      <li class="nav-item"><span class="nav-link">Reportes</span></li>
+      <li class="nav-item"><span class="nav-link">Usuarios</span></li>
+      <li class="nav-item"><span class="nav-link">Auditoría</span></li>
+    {% endif %}
+  </ul>
+  <span class="me-3 text-secondary small">{{ datos_sesion.nombre }} · {{ datos_sesion.rol|title }}</span>
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-secondary btn-sm">Cerrar sesión</button>
+  </form>
+</nav>
+
+<main class="container py-4">
+  {# Aquí se monta React. #}
+  <div id="root">
+    <p class="text-secondary">Aun no se integra la interfaz. La API ya está disponible en <code>/api/</code>.</p>
+  </div>
+</main>
+
+{{ datos_sesion|json_script:"datos-sesion" }}
+{% endblock %}
