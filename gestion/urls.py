@@ -18,6 +18,10 @@ router.register("usuarios", api.UsuarioViewSet, basename="usuario")
 api_urls = [
     path("", include(router.urls)),
     path("sesion/", api.SesionView.as_view(), name="api-sesion"),
+    path("disponibilidad/", api.DisponibilidadView.as_view(), name="api-disponibilidad"),
+    path("calendario/", api.CalendarioView.as_view(), name="api-calendario"),
+    path("reportes/", api.ReporteView.as_view(), name="api-reportes"),
+    path("reportes/exportar/", api.ReporteExportarView.as_view(), name="api-reportes-exportar"),
     path("panel-dia/", api.PanelDiaView.as_view(), name="api-panel-dia"),
     path("publico/fotos/<int:pk>/", api.FotoPublicaView.as_view(), name="foto-publica"),
     path("portal/<str:token>/", api.PortalResumenView.as_view(), name="api-portal"),

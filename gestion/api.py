@@ -7,6 +7,7 @@ API REST (Django REST Framework) que consume React. Todas las vistas son CBV.
 """
 import json
 import logging
+from datetime import date, timedelta
 
 import django_filters
 from django.conf import settings
@@ -28,13 +29,14 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework.views import exception_handler as manejador_drf
 
-from . import seguridad, services
+from . import reportes, seguridad, services
 from .models import (
     BitacoraAuditoria,
     ConsumoServicio,
     DocumentoHuesped,
     EstadoConsumo,
     EstadoPago,
+    ESTADOS_ACTIVOS,
     EstadoReserva,
     FotoServicio,
     Habitacion,
@@ -164,6 +166,164 @@ class PanelDiaView(APIView):
             "salidas": ReservaSerializer(salidas, many=True).data,
             "alojados": ReservaSerializer(alojados, many=True).data,
         })
+
+
+def _rango_fechas(request, max_dias=92):
+    """Lee y valida ?desde=&hasta= (AAAA-MM-DD). Rango [desde, hasta): la salida no ocupa la noche."""
+    try:
+        desde = date.fromisoformat(request.query_params.get("desde", ""))
+        hasta = date.fromisoformat(request.query_params.get("hasta", ""))
+    except ValueError:
+        raise serializers.ValidationError({"detail": "Indique 'desde' y 'hasta' con formato AAAA-MM-DD."})
+    if hasta <= desde:
+        raise serializers.ValidationError({"hasta": "La fecha de salida debe ser posterior a la de llegada."})
+    if (hasta - desde).days > max_dias:
+        raise serializers.ValidationError({"hasta": f"El rango máximo es de {max_dias} días."})
+    return desde, hasta
+
+
+class DisponibilidadView(APIView):
+    """
+    Disponibilidad por habitación para un rango (HU-01, RF-03).
+    Usa la misma regla que Reserva._validar_disponibilidad: solapa si inicio < fin_b y fin > inicio_b,
+    por lo que el día de salida queda libre. Solo lectura: la reserva real se vuelve a validar al guardar.
+    """
+
+    permission_classes = [EsPersonal]
+
+    def get(self, request):
+        desde, hasta = _rango_fechas(request, max_dias=60)
+        try:
+            huespedes = int(request.query_params.get("huespedes", 1))
+        except ValueError:
+            huespedes = 0
+        if huespedes < 1 or huespedes > 50:
+            raise serializers.ValidationError({"huespedes": "Indique una cantidad de huéspedes válida."})
+
+        ocupadas = {
+            r["habitacion_id"]: r
+            for r in Reserva.objects.filter(
+                estado_reserva__in=ESTADOS_ACTIVOS, fecha_inicio__lt=hasta, fecha_fin__gt=desde
+            ).values("habitacion_id", "codigo_reserva", "fecha_inicio", "fecha_fin")
+        }
+        noches = (hasta - desde).days
+        habitaciones = []
+        for h in Habitacion.objects.order_by("numero"):
+            choque = ocupadas.get(h.id)
+            if not h.disponible:
+                motivo = "No disponible para reservas."
+            elif h.estado_limpieza == "MANTENIMIENTO":
+                motivo = "En mantenimiento."
+            elif huespedes > h.capacidad_plazas:
+                motivo = f"Admite {h.capacidad_plazas} huésped(es)."
+            elif choque:
+                motivo = f"Ocupada ({choque['fecha_inicio']:%d-%m} a {choque['fecha_fin']:%d-%m})."
+            else:
+                motivo = ""
+            habitaciones.append({
+                "id": h.id, "numero": h.numero, "tipo_habitacion": h.tipo_habitacion,
+                "capacidad_plazas": h.capacidad_plazas, "precio_noche": h.precio_noche,
+                "libre": not motivo, "motivo": motivo, "total": h.precio_noche * noches,
+            })
+        return Response({
+            "desde": desde, "hasta": hasta, "noches": noches, "huespedes": huespedes,
+            "libres": sum(1 for h in habitaciones if h["libre"]),
+            "habitaciones": habitaciones,
+            "consultado": timezone.now(),
+        })
+
+
+class CalendarioView(APIView):
+    """Reservas activas del rango, con canal de origen para colorear el calendario (RF-02)."""
+
+    permission_classes = [EsPersonal]
+
+    def get(self, request):
+        desde, hasta = _rango_fechas(request, max_dias=92)
+        reservas = (
+            Reserva.objects.filter(estado_reserva__in=ESTADOS_ACTIVOS, fecha_inicio__lt=hasta, fecha_fin__gt=desde)
+            .select_related("huesped", "habitacion")
+            .order_by("habitacion__numero", "fecha_inicio")
+        )
+        return Response({
+            "desde": desde, "hasta": hasta,
+            "habitaciones": list(
+                Habitacion.objects.order_by("numero").values(
+                    "id", "numero", "tipo_habitacion", "capacidad_plazas", "precio_noche", "disponible"
+                )
+            ),
+            "reservas": [
+                {
+                    "id": r.id, "codigo": r.codigo_reserva, "habitacion": r.habitacion_id,
+                    "fecha_inicio": r.fecha_inicio, "fecha_fin": r.fecha_fin,
+                    "estado": r.estado_reserva, "canal": r.canal_origen,
+                    "huesped": r.huesped.nombre_completo, "cantidad_huespedes": r.cantidad_huespedes,
+                }
+                for r in reservas
+            ],
+            "consultado": timezone.now(),
+        })
+
+
+# ---------------------------------------------------------------------------
+# Reportes (solo ADMIN: RNF-SEG-02, bloqueo en el servidor)
+# ---------------------------------------------------------------------------
+def _periodo(request, desde_k, hasta_k, obligatorio=True):
+    try:
+        d, h = request.query_params.get(desde_k), request.query_params.get(hasta_k)
+        if not d and not h and not obligatorio:
+            return None
+        desde, hasta = date.fromisoformat(d or ""), date.fromisoformat(h or "")
+    except ValueError:
+        raise serializers.ValidationError({"detail": f"Indique '{desde_k}' y '{hasta_k}' con formato AAAA-MM-DD."})
+    if hasta < desde:
+        raise serializers.ValidationError({hasta_k: "La fecha final no puede ser anterior a la inicial."})
+    if (hasta - desde).days + 1 > reportes.MAX_DIAS:
+        raise serializers.ValidationError({hasta_k: f"El periodo máximo es de {reportes.MAX_DIAS} días."})
+    return desde, hasta
+
+
+def _datos_reporte(request):
+    desde, hasta = _periodo(request, "desde", "hasta")
+    actual = reportes.calcular(desde, hasta)
+    comp = _periodo(request, "comparar_desde", "comparar_hasta", obligatorio=False)
+    if comp is None:
+        return actual, None, None
+    anterior = reportes.calcular(*comp)
+    return actual, anterior, reportes.comparar(actual, anterior)
+
+
+class ReporteView(APIView):
+    """Indicadores del periodo y, opcionalmente, su comparación con otro rango elegido a mano."""
+
+    permission_classes = [EsAdmin]
+
+    def get(self, request):
+        actual, anterior, variaciones = _datos_reporte(request)
+        return Response({"actual": actual, "comparado": anterior, "variaciones": variaciones})
+
+
+class ReporteExportarView(APIView):
+    """Descarga el mismo reporte en PDF o CSV (planilla). Queda en la bitácora."""
+
+    permission_classes = [EsAdmin]
+
+    def get(self, request):
+        formato = request.query_params.get("formato", "")
+        if formato not in ("pdf", "csv"):
+            raise serializers.ValidationError({"formato": "Use 'pdf' o 'csv'."})
+        actual, anterior, variaciones = _datos_reporte(request)
+        p = actual["periodo"]
+        nombre = f"reporte_hostal_terra_{p['desde']}_{p['hasta']}.{formato}"
+        if formato == "pdf":
+            cuerpo, tipo = reportes.exportar_pdf(actual, anterior, variaciones), "application/pdf"
+        else:
+            cuerpo, tipo = reportes.exportar_csv(actual, anterior, variaciones), "text/csv; charset=utf-8"
+        services.auditar(request.user, f"EXPORTAR_REPORTE_{formato.upper()}", tabla="reporte")
+        respuesta = HttpResponse(cuerpo, content_type=tipo)
+        respuesta["Content-Disposition"] = f'attachment; filename="{nombre}"'
+        respuesta["Cache-Control"] = "no-store"
+        return respuesta
 
 
 # ---------------------------------------------------------------------------
