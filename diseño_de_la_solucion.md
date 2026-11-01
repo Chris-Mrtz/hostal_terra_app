@@ -1,9 +1,9 @@
 **INACAP**
-Sede: [Punta Arenas
+Sede: [Punta Arenas]
 Carrera: [Analista Programadoryecto Integrado]
 Proyecto: Hostal Terra -Sistema de Gestión Integral (Proyecto de Título)
 Integrante(s): [Diomedes Trinidad, Christian Martínez, Julio Díaz]
-Docente guía: [Dennis 
+Docente guía: [Dennis ]
 
 ---
 
