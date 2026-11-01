@@ -1,0 +1,129 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { api, ErrorApi } from "./api.js";
+import Calendario, { DIAS_VENTANA } from "./Calendario.jsx";
+import PanelDisponibilidad from "./PanelDisponibilidad.jsx";
+import FormularioReserva from "./FormularioReserva.jsx";
+import Reportes from "./Reportes.jsx";
+import { hoyISO, noches, sumarDias } from "./fechas.js";
+
+const REFRESCO_MS = 60000; // "tiempo real" = consulta al cambiar filtros + refresco cada 60 s (RNF-04, sin WebSockets)
+const hora = () => new Date().toLocaleTimeString("es-CL");
+
+// Menú según rol (el servidor vuelve a validar cada permiso).
+const MENU = [
+  { id: "calendario", texto: "Calendario y reservas", listo: true },
+  { id: "panel", texto: "Panel del día" },
+  { id: "pos", texto: "Punto de venta" },
+  { id: "reportes", texto: "Reportes", admin: true, listo: true },
+  { id: "usuarios", texto: "Usuarios", admin: true },
+  { id: "auditoria", texto: "Auditoría", admin: true },
+];
+
+function useCalendarioYDisponibilidad(inicio, seleccion, huespedes) {
+  const [cal, setCal] = useState(null);
+  const [disp, setDisp] = useState(null);
+  const [errCal, setErrCal] = useState("");
+  const [errDisp, setErrDisp] = useState("");
+  const [cargando, setCargando] = useState(false);
+  const [actualizado, setActualizado] = useState("");
+  const [tick, setTick] = useState(0);
+  const ctl = useRef(null);
+
+  useEffect(() => {
+    const t = setInterval(() => !document.hidden && setTick((n) => n + 1), REFRESCO_MS);
+    return () => clearInterval(t);
+  }, []);
+
+  const completo = seleccion.desde && seleccion.hasta && seleccion.hasta > seleccion.desde;
+  useEffect(() => {
+    ctl.current?.abort();
+    const c = (ctl.current = new AbortController());
+    setCargando(true);
+    const pedidoCal = api("/api/calendario/", { params: { desde: inicio, hasta: sumarDias(inicio, DIAS_VENTANA) }, signal: c.signal })
+      .then((r) => { setCal(r); setErrCal(""); });
+    const pedidoDisp = completo
+      ? api("/api/disponibilidad/", { params: { desde: seleccion.desde, hasta: seleccion.hasta, huespedes }, signal: c.signal })
+          .then((r) => { setDisp(r); setErrDisp(""); })
+      : Promise.resolve(setDisp(null));
+    Promise.allSettled([
+      pedidoCal.catch((e) => e.name !== "AbortError" && setErrCal(e.message)),
+      pedidoDisp.catch((e) => { if (e.name !== "AbortError") { setErrDisp(e.message); setDisp(null); } }),
+    ]).then(() => { if (!c.signal.aborted) { setCargando(false); setActualizado(hora()); } });
+    return () => c.abort();
+  }, [inicio, seleccion.desde, seleccion.hasta, huespedes, tick, completo]);
+
+  return { cal, disp, errCal, errDisp, cargando, actualizado, refrescar: () => setTick((n) => n + 1) };
+}
+
+export default function App({ sesion }) {
+  const [vista, setVista] = useState("calendario");
+  const [inicio, setInicio] = useState(hoyISO());
+  const [seleccion, setSeleccion] = useState({ desde: null, hasta: null });
+  const [huespedes, setHuespedes] = useState(2);
+  const [habSugerida, setHabSugerida] = useState(null);
+  const [reservando, setReservando] = useState(null);
+  const [aviso, setAviso] = useState("");
+  const { cal, disp, errCal, errDisp, cargando, actualizado, refrescar } = useCalendarioYDisponibilidad(inicio, seleccion, huespedes);
+
+  // Selección en dos clics: llegada y luego salida (las noches son [llegada, salida)).
+  const elegirDia = useCallback((d, habId) => {
+    setAviso("");
+    setSeleccion((s) => {
+      if (!s.desde || s.hasta || d <= s.desde) return { desde: d, hasta: null };
+      return { desde: s.desde, hasta: d };
+    });
+    setHabSugerida(habId);
+  }, []);
+
+  const setFecha = (cual, valor) => setSeleccion((s) => {
+    const n = { ...s, [cual]: valor || null };
+    if (n.desde && n.hasta && n.hasta <= n.desde) n.hasta = null;
+    return n;
+  });
+  const mover = (dias) => setInicio((i) => (dias === 0 ? hoyISO() : sumarDias(i, dias)));
+
+  const menu = MENU.filter((m) => !m.admin || sesion.es_admin);
+  const nNoches = seleccion.desde && seleccion.hasta ? noches(seleccion.desde, seleccion.hasta) : 0;
+
+  return (
+    <>
+      <ul className="nav nav-pills mb-3 flex-nowrap overflow-auto pb-1" role="tablist">
+        {menu.map((m) => (
+          <li className="nav-item" key={m.id}>
+            <button className={`nav-link text-nowrap ${vista === m.id ? "active" : ""}`} role="tab" aria-selected={vista === m.id} onClick={() => setVista(m.id)}>
+              {m.texto}{!m.listo && <span className="badge text-bg-light border ms-1">próximo</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {aviso && <div className="alert alert-success alert-dismissible" role="status">{aviso}<button className="btn-close" aria-label="Cerrar" onClick={() => setAviso("")} /></div>}
+
+      {vista === "reportes" && sesion.es_admin ? (
+        <Reportes />
+      ) : vista !== "calendario" ? (
+        <div className="alert alert-info">Esta pantalla se construye en la entrega 3C del PASO 3.</div>
+      ) : (
+        <>
+          {errCal && <div className="alert alert-danger" role="alert">No se pudo cargar el calendario: {errCal}</div>}
+          <div className="row g-3">
+            <div className="col-lg-8">
+              <Calendario inicio={inicio} datos={cal} seleccion={seleccion} onElegirDia={elegirDia} onMover={mover} cargando={cargando} />
+            </div>
+            <div className="col-lg-4">
+              <PanelDisponibilidad seleccion={seleccion} huespedes={huespedes} setHuespedes={setHuespedes} setFecha={setFecha}
+                disp={disp} error={errDisp} cargando={cargando} actualizado={actualizado} onRefrescar={refrescar}
+                habitacionSugerida={habSugerida} onReservar={(h) => setReservando(h)} />
+            </div>
+          </div>
+        </>
+      )}
+
+      {reservando && (
+        <FormularioReserva habitacion={reservando} desde={seleccion.desde} hasta={seleccion.hasta} noches={nNoches} huespedes={huespedes}
+          onCerrar={() => setReservando(null)} onConflicto={refrescar}
+          onCreada={(r) => { setReservando(null); setSeleccion({ desde: null, hasta: null }); setHabSugerida(null); refrescar(); setAviso(`Reserva ${r.codigo_reserva} creada (${r.estado_reserva.toLowerCase()}).`); }} />
+      )}
+    </>
+  );
+}

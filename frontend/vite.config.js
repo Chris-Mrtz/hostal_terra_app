@@ -1,0 +1,16 @@
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+// El build queda en static/app con nombres fijos; Django lo sirve con WhiteNoise y {% static %}.
+export default defineConfig({
+  plugins: [react()],
+  base: "/static/app/",
+  build: {
+    outDir: "../static/app",
+    emptyOutDir: true,
+    rollupOptions: {
+      output: { entryFileNames: "app.js", chunkFileNames: "app-[name].js", assetFileNames: "app[extname]" },
+    },
+  },
+  server: { proxy: { "/api": "http://127.0.0.1:8000", "/logout": "http://127.0.0.1:8000" } },
+});
