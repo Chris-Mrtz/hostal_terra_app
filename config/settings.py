@@ -56,6 +56,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "rest_framework",
+    "django_filters",
     "gestion.apps.GestionConfig",
 ]
 
@@ -119,7 +121,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "dashboard"
+LOGIN_REDIRECT_URL = "app"
 LOGOUT_REDIRECT_URL = "login"
 
 SESSION_COOKIE_AGE = 60 * 60 * 8  # una jornada
@@ -168,9 +170,66 @@ if not DEBUG:
 X_FRAME_OPTIONS = "DENY"
 
 # ---------------------------------------------------------------------------
+# Django REST Framework (la API que consume React)
+# Misma sesión que las vistas de Django: cookie HttpOnly + token CSRF.
+# ---------------------------------------------------------------------------
+# Proxies de confianza delante de la app (Render = 1). Se usa para obtener la IP real
+# del cliente en el límite de intentos de login y en el limitador de la API.
+NUM_PROXIES = config("NUM_PROXIES", default=0, cast=int)
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["gestion.permissions.EsPersonal"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"]
+    + (["rest_framework.renderers.BrowsableAPIRenderer"] if DEBUG else []),
+    "DEFAULT_PARSER_CLASSES": [
+        "rest_framework.parsers.JSONParser",
+        "rest_framework.parsers.MultiPartParser",
+        "rest_framework.parsers.FormParser",
+    ],
+    "DEFAULT_FILTER_BACKENDS": [
+        "django_filters.rest_framework.DjangoFilterBackend",
+        "rest_framework.filters.SearchFilter",
+        "rest_framework.filters.OrderingFilter",
+    ],
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 25,
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "600/hour",
+        "user": "3000/hour",
+        "portal": "30/minute",   # portal del huésped (enlace firmado)
+        "webhook": "120/minute",  # avisos de Booking.com
+    },
+    "NUM_PROXIES": NUM_PROXIES or None,
+    "EXCEPTION_HANDLER": "gestion.api.manejador_excepciones",
+}
+
+# Caché en la base de datos: compartida por todos los procesos de gunicorn, sin Redis.
+# Requiere una vez: python manage.py createcachetable
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "cache_hostal",
+    }
+}
+
+# Límite de intentos de login (RNF-SEG-01): bloqueo de 15 minutos tras 5 fallos.
+LOGIN_MAX_INTENTOS = 5
+LOGIN_BLOQUEO_SEGUNDOS = 15 * 60
+
+# ---------------------------------------------------------------------------
 # Parámetros propios de Hostal Terra
 # ---------------------------------------------------------------------------
+# Retención de datos personales: 1 año desde el check-out (Ley N° 21.719).
 HUESPED_RETENCION_DIAS = config("HUESPED_RETENCION_DIAS", default=365, cast=int)
+# Tamaño máximo por escaneo, firma o foto (RNF-SEG-08).
+ARCHIVO_MAX_BYTES = config("ARCHIVO_MAX_MB", default=5, cast=int) * 1024 * 1024
+# Secreto compartido para la firma HMAC del webhook de Booking.com (RNF-SEG-09).
+BOOKING_WEBHOOK_SECRET = config("BOOKING_WEBHOOK_SECRET", default="")
 BOOKING_API_BASE_URL = config("BOOKING_API_BASE_URL", default="https://mock.booking.local/api")
 BOOKING_API_MOCK_FORZAR_ERROR = config("BOOKING_API_MOCK_FORZAR_ERROR", default=False, cast=bool)
 

@@ -19,7 +19,7 @@ from enum import StrEnum
 
 from django.conf import settings
 
-from .models import EstadoSync, LogSincronizacion
+from .models import DireccionSync, EstadoSync, LogSincronizacion
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +64,22 @@ class ConexionBookingAPI:
         self.base_url: str = settings.BOOKING_API_BASE_URL
         # Últimas llamadas realizadas (útil para depurar/demostrar el mock).
         self.historial: deque = deque(maxlen=100)
+        # Mock de GET {base_url}/reservations: avisos que Booking.com "tiene" para
+        # la conciliación periódica (por proceso; en producción vendría de la API real).
+        self.bandeja_entrada: deque = deque(maxlen=500)
+        self._lock_bandeja = threading.Lock()
+
+    def simular_aviso(self, aviso: dict) -> None:
+        """Solo mock/demo: deja un aviso de Booking.com para la próxima conciliación."""
+        with self._lock_bandeja:
+            self.bandeja_entrada.append(aviso)
+
+    def obtener_avisos_pendientes(self) -> list[dict]:
+        """Simula la consulta periódica de reservas nuevas/modificadas en Booking.com."""
+        with self._lock_bandeja:
+            avisos = list(self.bandeja_entrada)
+            self.bandeja_entrada.clear()
+        return avisos
 
     @classmethod
     def obtener_instancia(cls) -> "ConexionBookingAPI":
@@ -140,24 +156,31 @@ class SincronizadorBookingObserver(IReservaObserver):
 
     def actualizar(self, reserva, evento: EventoReserva) -> None:
         # CREADA / CONFIRMADA bloquean las fechas; CANCELADA las libera.
-        disponible = evento == EventoReserva.CANCELADA
+        self.enviar(reserva, str(evento), disponible=evento == EventoReserva.CANCELADA)
+
+    def enviar(self, reserva, etiqueta: str, disponible: bool) -> bool:
+        """Envía la disponibilidad y registra el resultado. Lo reutilizan los reintentos (RF-21)."""
         try:
             respuesta = self.conexion.actualizar_disponibilidad(
                 reserva.habitacion.numero, reserva.fecha_inicio, reserva.fecha_fin, disponible
             )
             codigo = respuesta.status_code
             estado = EstadoSync.EXITO if respuesta.exitosa else EstadoSync.ERROR
-            detalle = f"[{evento}] {respuesta.mensaje}"
+            detalle = f"[{etiqueta}] {respuesta.mensaje}"
         except Exception as exc:  # fallo de red / timeout
             codigo, estado = 0, EstadoSync.ERROR
-            detalle = f"[{evento}] Fallo de conexión: {exc}"
+            detalle = f"[{etiqueta}] Fallo de conexión: {exc}"
 
         LogSincronizacion.objects.create(
             reserva=reserva,
+            direccion=DireccionSync.SALIDA,
             codigo_http=codigo,
             estado_sync=estado,
             mensaje_detalle=detalle[:255],
         )
+        if estado == EstadoSync.ERROR:
+            logger.warning("Sincronización fallida con Booking.com (%s): %s", reserva.codigo_reserva, detalle)
+        return estado == EstadoSync.EXITO
 
 
 # Sujeto global de la aplicación; los observadores se registran en GestionConfig.ready().

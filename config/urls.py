@@ -1,7 +1,8 @@
-"""URLs raíz. Las rutas de la aplicación `gestion` se agregan en el PASO 3."""
+"""URLs raíz: admin de Django + rutas de la app `gestion` (páginas y API)."""
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("", include("gestion.urls")),
 ]

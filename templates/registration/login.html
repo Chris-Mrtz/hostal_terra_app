@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Iniciar sesión · Hostal Terra{% endblock %}
+{% block contenido %}
+<main class="container py-5" style="max-width: 420px">
+  <h1 class="h3 mb-1">Hostal Terra</h1>
+  <p class="text-secondary mb-4">Ingreso del personal</p>
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger" role="alert">
+      {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+    </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="mb-3">
+      <label for="id_username" class="form-label">Usuario</label>
+      <input type="text" name="username" id="id_username" class="form-control" autocomplete="username"
+             value="{{ form.username.value|default_if_none:'' }}" maxlength="150" required autofocus>
+    </div>
+    <div class="mb-4">
+      <label for="id_password" class="form-label">Contraseña</label>
+      <input type="password" name="password" id="id_password" class="form-control" autocomplete="current-password" required>
+    </div>
+    <button type="submit" class="btn btn-primary w-100">Ingresar</button>
+  </form>
+</main>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titulo %}Su estadía · Hostal Terra{% endblock %}
+{% block contenido %}
+<main class="container py-4" style="max-width: 640px">
+  <h1 class="h3">Hostal Terra</h1>
+  {# Aquí se monta el portal del huésped en React: pre-registro, catálogo y solicitudes. #}
+  <div id="root">
+    <p class="text-secondary">El portal del huésped aun no se integra.</p>
+  </div>
+</main>
+{{ datos_portal|json_script:"datos-portal" }}
+{% endblock %}

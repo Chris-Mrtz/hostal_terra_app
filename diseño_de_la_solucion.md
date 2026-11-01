@@ -1,10 +1,9 @@
 **INACAP**
-Sede: [SEDE]
-Carrera: [CARRERA] — Asignatura: [ASIGNATURA]
-Proyecto: Hostal Terra — Sistema de Gestión Integral (Proyecto de Título)
-Integrante(s): [NOMBRE(S) INTEGRANTE(S)]
-Docente guía: [NOMBRE DOCENTE GUÍA]
-Fecha / semestre: [FECHA / SEMESTRE]
+Sede: [Punta Arenas
+Carrera: [Analista Programadoryecto Integrado]
+Proyecto: Hostal Terra -Sistema de Gestión Integral (Proyecto de Título)
+Integrante(s): [Diomedes Trinidad, Christian Martínez, Julio Díaz]
+Docente guía: [Dennis 
 
 ---
 
@@ -13,7 +12,7 @@ Fecha / semestre: [FECHA / SEMESTRE]
 Informe técnico de diseño correspondiente al Proyecto de Título. Sistema de gestión de reservas, huéspedes, habitaciones, pagos, servicios secundarios (POS) y sincronización con Booking.com, construido en Django 5.
 
 
-> Este informe describe la arquitectura, el modelo de datos y los estándares de seguridad **tal como están implementados** en el código fuente del proyecto (`gestion/`). Las secciones que describen funcionalidad **aún no construida** se marcan explícitamente como visión objetivo, conforme al avance por pasos numerados definido para el proyecto.
+> Este informe describe la arquitectura, el modelo de datos y los estándares de seguridad.
 
 
 ## Paso 1: Arquitectura de la Solución (Modelo 4+1)
