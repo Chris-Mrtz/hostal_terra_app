@@ -11,11 +11,16 @@ import hashlib
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib import messages
 from django.core.cache import cache
-from django.views.generic import RedirectView, TemplateView
+from django.shortcuts import redirect
+from django.urls import reverse_lazy
+from django.views.generic import CreateView, RedirectView, TemplateView
 
 from . import seguridad
+from .forms import RegistroForm
 from .permissions import es_admin, rol_de
+from .services import auditar
 
 
 class LoginHostalView(LoginView):
@@ -57,6 +62,50 @@ class LoginHostalView(LoginView):
 
 class LogoutHostalView(LogoutView):
     """Cierre de sesión (solo POST, con token CSRF)."""
+
+
+class RegistroView(CreateView):
+    """
+    Registro público de personal. la administradora debe activar la cuenta desde la gestión de
+    usuarios. Límite de registros por IP para frenar el abuso.
+    """
+
+    form_class = RegistroForm
+    template_name = "registration/registro.html"
+    success_url = reverse_lazy("login")
+
+    def _clave(self) -> str:
+        return "registro:" + hashlib.sha256(seguridad.ip_cliente(self.request).encode()).hexdigest()
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            return redirect("app")
+        return super().dispatch(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        if cache.get(self._clave(), 0) >= settings.REGISTRO_MAX_POR_IP:
+            self.object = None  # CreateView lo exige para renderizar la plantilla
+            form = self.get_form()
+            form.add_error(None, "Demasiados registros desde su conexión. Intente de nuevo más tarde.")
+            return self.render_to_response(self.get_context_data(form=form), status=429)
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        usuario = form.save(commit=False)
+        usuario.is_active = False
+        usuario.save()
+        auditar(usuario, "REGISTRO_USUARIO", tabla="auth_user", id_registro=usuario.pk)
+        clave = self._clave()
+        cache.add(clave, 0, settings.REGISTRO_VENTANA_SEGUNDOS)
+        try:
+            cache.incr(clave)
+        except ValueError:  # expiró entre add e incr
+            cache.set(clave, 1, settings.REGISTRO_VENTANA_SEGUNDOS)
+        messages.success(
+            self.request,
+            "Registro recibido. La administradora debe activar su cuenta antes de que pueda ingresar.",
+        )
+        return redirect(self.success_url)
 
 
 class InicioView(RedirectView):

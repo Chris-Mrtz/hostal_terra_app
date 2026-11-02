@@ -221,6 +221,10 @@ CACHES = {
 LOGIN_MAX_INTENTOS = 5
 LOGIN_BLOQUEO_SEGUNDOS = 15 * 60
 
+# Registro público de personal: máximo de solicitudes por IP en la ventana indicada.
+REGISTRO_MAX_POR_IP = 5
+REGISTRO_VENTANA_SEGUNDOS = 60 * 60
+
 # ---------------------------------------------------------------------------
 # Parámetros propios de Hostal Terra
 # ---------------------------------------------------------------------------

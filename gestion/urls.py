@@ -35,6 +35,7 @@ urlpatterns = [
     path("", views.InicioView.as_view(), name="inicio"),
     path("login/", views.LoginHostalView.as_view(), name="login"),
     path("logout/", views.LogoutHostalView.as_view(), name="logout"),
+    path("registro/", views.RegistroView.as_view(), name="registro"),
     path("app/", views.SpaView.as_view(), name="app"),
     re_path(r"^app/.+$", views.SpaView.as_view()),  # rutas internas de React
     path("portal/<str:token>/", views.PortalView.as_view(), name="portal"),
