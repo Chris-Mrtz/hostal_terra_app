@@ -5,6 +5,10 @@
   <h1 class="h3 mb-1">Hostal Terra</h1>
   <p class="text-secondary mb-4">Ingreso del personal</p>
 
+  {% for mensaje in messages %}
+    <div class="alert alert-{{ mensaje.tags|default:'info' }}" role="status">{{ mensaje }}</div>
+  {% endfor %}
+
   {% if form.non_field_errors %}
     <div class="alert alert-danger" role="alert">
       {% for error in form.non_field_errors %}{{ error }}{% endfor %}
@@ -25,5 +29,8 @@
     </div>
     <button type="submit" class="btn btn-primary w-100">Ingresar</button>
   </form>
+  <p class="text-center text-secondary small mt-3 mb-0">
+    ¿Personal nuevo? <a href="{% url 'registro' %}">Solicitar una cuenta</a>
+  </p>
 </main>
 {% endblock %}
