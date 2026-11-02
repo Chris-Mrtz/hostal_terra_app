@@ -4,6 +4,9 @@ import Calendario, { DIAS_VENTANA } from "./Calendario.jsx";
 import PanelDisponibilidad from "./PanelDisponibilidad.jsx";
 import FormularioReserva from "./FormularioReserva.jsx";
 import Reportes from "./Reportes.jsx";
+import Reservas from "./Reservas.jsx";
+import Huespedes from "./Huespedes.jsx";
+import Habitaciones from "./Habitaciones.jsx";
 import { hoyISO, noches, sumarDias } from "./fechas.js";
 
 const REFRESCO_MS = 60000; // "tiempo real" = consulta al cambiar filtros + refresco cada 60 s (RNF-04, sin WebSockets)
@@ -11,7 +14,10 @@ const hora = () => new Date().toLocaleTimeString("es-CL");
 
 // Menú según rol (el servidor vuelve a validar cada permiso).
 const MENU = [
-  { id: "calendario", texto: "Calendario y reservas", listo: true },
+  { id: "calendario", texto: "Calendario", listo: true },
+  { id: "reservas", texto: "Reservas", listo: true },
+  { id: "huespedes", texto: "Huéspedes", listo: true },
+  { id: "habitaciones", texto: "Habitaciones", listo: true },
   { id: "panel", texto: "Panel del día" },
   { id: "pos", texto: "Punto de venta" },
   { id: "reportes", texto: "Reportes", admin: true, listo: true },
@@ -101,6 +107,12 @@ export default function App({ sesion }) {
 
       {vista === "reportes" && sesion.es_admin ? (
         <Reportes />
+      ) : vista === "reservas" ? (
+        <Reservas esAdmin={sesion.es_admin} onCambio={refrescar} />
+      ) : vista === "huespedes" ? (
+        <Huespedes esAdmin={sesion.es_admin} />
+      ) : vista === "habitaciones" ? (
+        <Habitaciones esAdmin={sesion.es_admin} onCambio={refrescar} />
       ) : vista !== "calendario" ? (
         <div className="alert alert-info">Esta pantalla se construye en la entrega 3C del PASO 3.</div>
       ) : (
