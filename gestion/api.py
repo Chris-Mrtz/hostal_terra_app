@@ -15,7 +15,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Count, Prefetch, ProtectedError, Q, RestrictedError
+from django.db.models import Count, Exists, OuterRef, Prefetch, ProtectedError, Q, RestrictedError
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -660,6 +660,21 @@ class UsuarioViewSet(viewsets.ModelViewSet):
     permission_classes = [EsAdmin]
     filterset_fields = ("is_active", "perfil__rol")
     search_fields = ("username", "first_name", "last_name", "email")
+
+    def get_queryset(self):
+        """
+        Marca con `solicitud_registro` las cuentas que nacieron en /registro/ (dejan el evento
+        REGISTRO_USUARIO en la bitácora). `?pendientes=true` lista solo las solicitudes sin resolver:
+        inactivas y que nunca iniciaron sesión.
+        """
+        consulta = super().get_queryset().annotate(
+            solicitud_registro=Exists(
+                BitacoraAuditoria.objects.filter(usuario=OuterRef("pk"), accion_realizada="REGISTRO_USUARIO")
+            )
+        )
+        if self.request.query_params.get("pendientes") == "true":
+            consulta = consulta.filter(is_active=False, solicitud_registro=True, last_login__isnull=True)
+        return consulta
 
     def perform_create(self, serializer):
         services.auditar(self.request.user, "CREAR_USUARIO", serializer.save())

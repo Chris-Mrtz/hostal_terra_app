@@ -368,10 +368,15 @@ class BitacoraAuditoriaSerializer(serializers.ModelSerializer):
 class UsuarioSerializer(SerializerSeguro):
     rol = serializers.ChoiceField(choices=RolUsuario.choices, source="perfil.rol")
     password = serializers.CharField(write_only=True, required=False, style={"input_type": "password"}, max_length=128)
+    # La anota UsuarioViewSet.get_queryset; en respuestas de crear/editar no existe y vale False.
+    solicitud_registro = serializers.BooleanField(read_only=True, default=False)
 
     class Meta:
         model = User
-        fields = ("id", "username", "first_name", "last_name", "email", "rol", "is_active", "password", "last_login")
+        fields = (
+            "id", "username", "first_name", "last_name", "email", "rol", "is_active", "password", "last_login",
+            "solicitud_registro",
+        )
         read_only_fields = ("last_login",)
 
     def validate(self, attrs):
