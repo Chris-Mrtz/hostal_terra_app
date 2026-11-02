@@ -7,6 +7,7 @@ import Reportes from "./Reportes.jsx";
 import Reservas from "./Reservas.jsx";
 import Huespedes from "./Huespedes.jsx";
 import Habitaciones from "./Habitaciones.jsx";
+import Usuarios from "./Usuarios.jsx";
 import { hoyISO, noches, sumarDias } from "./fechas.js";
 
 const REFRESCO_MS = 60000; // "tiempo real" = consulta al cambiar filtros + refresco cada 60 s (RNF-04, sin WebSockets)
@@ -21,7 +22,7 @@ const MENU = [
   { id: "panel", texto: "Panel del día" },
   { id: "pos", texto: "Punto de venta" },
   { id: "reportes", texto: "Reportes", admin: true, listo: true },
-  { id: "usuarios", texto: "Usuarios", admin: true },
+  { id: "usuarios", texto: "Usuarios", admin: true, listo: true },
   { id: "auditoria", texto: "Auditoría", admin: true },
 ];
 
@@ -69,6 +70,13 @@ export default function App({ sesion }) {
   const [habSugerida, setHabSugerida] = useState(null);
   const [reservando, setReservando] = useState(null);
   const [aviso, setAviso] = useState("");
+  // Solicitudes de cuenta pendientes (solo la administradora): contador en el menú, se actualiza al cambiar de pestaña.
+  const [pendientes, setPendientes] = useState(0);
+  const [tickPend, setTickPend] = useState(0);
+  useEffect(() => {
+    if (!sesion.es_admin) return;
+    api("/api/usuarios/", { params: { pendientes: "true" } }).then((r) => setPendientes(r.count ?? 0)).catch(() => {});
+  }, [sesion.es_admin, vista, tickPend]);
   const { cal, disp, errCal, errDisp, cargando, actualizado, refrescar } = useCalendarioYDisponibilidad(inicio, seleccion, huespedes);
 
   // Selección en dos clics: llegada y luego salida (las noches son [llegada, salida)).
@@ -98,6 +106,7 @@ export default function App({ sesion }) {
           <li className="nav-item" key={m.id}>
             <button className={`nav-link text-nowrap ${vista === m.id ? "active" : ""}`} role="tab" aria-selected={vista === m.id} onClick={() => setVista(m.id)}>
               {m.texto}{!m.listo && <span className="badge text-bg-light border ms-1">próximo</span>}
+              {m.id === "usuarios" && pendientes > 0 && <span className="badge text-bg-warning ms-1" title="Cuentas pendientes de aprobación">{pendientes}</span>}
             </button>
           </li>
         ))}
@@ -113,6 +122,8 @@ export default function App({ sesion }) {
         <Huespedes esAdmin={sesion.es_admin} />
       ) : vista === "habitaciones" ? (
         <Habitaciones esAdmin={sesion.es_admin} onCambio={refrescar} />
+      ) : vista === "usuarios" && sesion.es_admin ? (
+        <Usuarios usuarioActual={sesion.usuario} onCambio={() => setTickPend((n) => n + 1)} />
       ) : vista !== "calendario" ? (
         <div className="alert alert-info">Esta pantalla se construye en la entrega 3C del PASO 3.</div>
       ) : (
