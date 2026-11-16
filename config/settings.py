@@ -244,3 +244,9 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "WARNING"},
     "loggers": {"gestion": {"handlers": ["console"], "level": "INFO", "propagate": False}},
 }
+
+PASARELA_ONLINE = "SIMULADA"          # "WEBPAY_PLUS" para usar Transbank
+CAJA_OBLIGATORIA = False              # True exige caja abierta para cobrar efectivo
+TBK_AMBIENTE = "integracion"          # "produccion" cuando el cliente tenga contrato
+TBK_COMMERCE_CODE = ""                # obligatorios solo en producción
+TBK_API_KEY = ""

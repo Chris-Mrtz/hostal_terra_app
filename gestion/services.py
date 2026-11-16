@@ -26,11 +26,13 @@ from .models import (
     DocumentoHuesped,
     EstadoConsumo,
     EstadoPago,
+    EstadoReembolso,
     EstadoReserva,
     EstadoSync,
     Habitacion,
     Huesped,
     LogSincronizacion,
+    Reembolso,
     Reserva,
     TipoArchivoHuesped,
 )
@@ -75,13 +77,20 @@ def realizar_checkout(reserva: Reserva, usuario) -> Reserva:
 
 
 def saldo_reserva(reserva: Reserva) -> dict:
-    """Alojamiento + consumos concretados - pagos PAGADO."""
+    """Alojamiento + consumos concretados - (pagos PAGADO - reembolsos completados)."""
     alojamiento = Decimal(reserva.total_alojamiento)
     consumos = reserva.consumos.filter(
         estado__in=(EstadoConsumo.CONFIRMADO, EstadoConsumo.DEVUELTO)
     ).aggregate(total=Sum("subtotal"))["total"] or Decimal(0)
     pagado = reserva.pagos.filter(estado_pago=EstadoPago.PAGADO).aggregate(total=Sum("monto_total"))["total"] or Decimal(0)
-    return {"alojamiento": alojamiento, "consumos": consumos, "pagado": pagado, "saldo": alojamiento + consumos - pagado}
+    reembolsado = Reembolso.objects.filter(
+        pago__reserva=reserva, pago__estado_pago=EstadoPago.PAGADO, estado=EstadoReembolso.COMPLETADO
+    ).aggregate(total=Sum("monto"))["total"] or Decimal(0)
+    pagado -= reembolsado  # "pagado" es neto de reembolsos
+    return {
+        "alojamiento": alojamiento, "consumos": consumos, "pagado": pagado,
+        "reembolsado": reembolsado, "saldo": alojamiento + consumos - pagado,
+    }
 
 
 # ---------------------------------------------------------------------------

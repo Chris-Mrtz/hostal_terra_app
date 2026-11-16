@@ -29,7 +29,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework.views import exception_handler as manejador_drf
 
-from . import reportes, seguridad, services
+from . import reportes, seguridad, services, services_cobros
 from .models import (
     BitacoraAuditoria,
     ConsumoServicio,
@@ -70,6 +70,7 @@ from .serializers import (
     SolicitudPortalSerializer,
     UsuarioSerializer,
 )
+from .serializers_cobros import AnularPagoSerializer, ReembolsoCrearSerializer, ReembolsoSerializer
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -509,19 +510,19 @@ class ReservaViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets.Mo
 # ---------------------------------------------------------------------------
 # Pagos y comprobante
 # ---------------------------------------------------------------------------
-class PagoViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets.ModelViewSet):
+class PagoViewSet(PermisosPorAccionMixin, BorradoControladoMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """
+    Consulta de pagos y acciones sobre ellos. Los pagos NO se crean ni se editan con POST/PUT directo
+    (se saltarían las reglas de caja, saldo e idempotencia): se registran con los servicios de cobros
+    (api_cobros: cuenta de la reserva). Anular y reembolsar pasan por `services_cobros`.
+    """
+
     queryset = Pago.objects.select_related("reserva", "reserva__huesped", "reserva__habitacion")
     serializer_class = PagoSerializer
-    permisos_por_accion = {"destroy": [EsAdmin], "*": [EsPersonal]}
+    permisos_por_accion = {"destroy": [EsAdmin], "reembolsar": [EsAdmin], "*": [EsPersonal]}
     filterset_fields = ("reserva", "estado_pago", "metodo_pago")
     search_fields = ("num_comprobante", "reserva__codigo_reserva")
     ordering_fields = ("fecha_pago", "monto_total")
-
-    def perform_create(self, serializer):
-        services.auditar(self.request.user, "REGISTRAR_PAGO", serializer.save())
-
-    def perform_update(self, serializer):
-        services.auditar(self.request.user, "EDITAR_PAGO", serializer.save())
 
     def validar_borrado(self, instancia):
         if instancia.estado_pago == EstadoPago.PAGADO:
@@ -530,9 +531,23 @@ class PagoViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets.Model
     @action(detail=True, methods=["post"])
     def anular(self, request, pk=None):
         pago = self.get_object()
-        pago.anular()
-        services.auditar(request.user, "ANULAR_PAGO", pago)
+        entrada = AnularPagoSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        services_cobros.anular_pago(pago, request.user, entrada.validated_data.get("motivo", ""))
+        pago.refresh_from_db()
         return Response(PagoSerializer(pago).data)
+
+    @action(detail=True, methods=["post"])
+    def reembolsar(self, request, pk=None):
+        """Reembolso total o parcial (solo administradora). Un cobro online se devuelve en la pasarela."""
+        pago = self.get_object()
+        entrada = ReembolsoCrearSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        d = entrada.validated_data
+        reembolso = services_cobros.solicitar_reembolso(
+            pago, d["monto"], d["motivo"], request.user, monto_moneda_original=d.get("monto_moneda_original")
+        )
+        return Response(ReembolsoSerializer(reembolso).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["get"])
     def comprobante(self, request, pk=None):

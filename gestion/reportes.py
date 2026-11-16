@@ -15,7 +15,8 @@ from django.db.models.functions import Greatest, Least, TruncMonth
 from django.utils import timezone
 
 from .models import (
-    CategoriaServicio, CanalOrigen, ConsumoServicio, EstadoConsumo, EstadoPago, EstadoReserva, Habitacion, Pago, Reserva,
+    CategoriaServicio, CanalOrigen, ConsumoServicio, EstadoConsumo, EstadoPago, EstadoReembolso, EstadoReserva, Habitacion, Pago,
+    Reembolso, Reserva,
 )
 
 MAX_DIAS = 366
@@ -39,13 +40,21 @@ def calcular(desde: date, hasta: date) -> dict:
 
     # aggregate: un solo número del periodo (ingresos por alojamiento, ticket promedio, cantidad).
     totales = pagos.aggregate(total=Sum("monto_total"), promedio=Avg("monto_total"), cantidad=Count("id"))
-    ingresos = int(totales["total"] or 0)
+    # Los reembolsos completados en el periodo se descuentan (por su fecha de devolución).
+    reembolsos = Reembolso.objects.filter(
+        estado=EstadoReembolso.COMPLETADO, fecha_completado__gte=ini, fecha_completado__lt=fin
+    )
+    reembolsado = int(reembolsos.aggregate(total=Sum("monto"))["total"] or 0)
+    ingresos = int(totales["total"] or 0) - reembolsado
 
-    # annotate: un valor por mes (TruncMonth sobre fecha_pago).
-    por_mes = [
-        {"mes": f["mes"].strftime("%Y-%m"), "total": int(f["total"])}
-        for f in pagos.annotate(mes=TruncMonth("fecha_pago")).values("mes").annotate(total=Sum("monto_total")).order_by("mes")
-    ]
+    # annotate: un valor por mes (TruncMonth sobre fecha_pago), neto de reembolsos del mes.
+    neto_mes: dict[str, int] = {}
+    for f in pagos.annotate(mes=TruncMonth("fecha_pago")).values("mes").annotate(total=Sum("monto_total")):
+        neto_mes[f["mes"].strftime("%Y-%m")] = int(f["total"])
+    for f in reembolsos.annotate(mes=TruncMonth("fecha_completado")).values("mes").annotate(total=Sum("monto")):
+        clave = f["mes"].strftime("%Y-%m")
+        neto_mes[clave] = neto_mes.get(clave, 0) - int(f["total"])
+    por_mes = [{"mes": mes, "total": total} for mes, total in sorted(neto_mes.items())]
 
     # --- Servicios por categoría: consumos confirmados o devueltos -----------------
     consumos = ConsumoServicio.objects.filter(
@@ -97,6 +106,7 @@ def calcular(desde: date, hasta: date) -> dict:
     return {
         "periodo": {"desde": desde.isoformat(), "hasta": hasta.isoformat(), "dias": dias},
         "ingresos_alojamiento": ingresos,
+        "reembolsos_total": reembolsado,
         "cantidad_pagos": totales["cantidad"],
         "ticket_promedio": int(round(totales["promedio"])) if totales["promedio"] is not None else 0,
         "ingresos_por_mes": por_mes,
