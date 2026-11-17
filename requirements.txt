@@ -10,3 +10,4 @@ gunicorn>=22.0
 cryptography>=43.0
 argon2-cffi>=23.1
 Pillow>=10.4
+transbank-sdk>=6
