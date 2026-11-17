@@ -12,7 +12,7 @@ const EDITABLES = ["PENDIENTE", "CONFIRMADA", "CHECKIN"];
 
 // CRUD de reservas: listar (con búsqueda, filtro y paginación), crear, editar, confirmar, cancelar y eliminar.
 // Las reglas (overbooking, capacidad, transiciones de estado, quién puede borrar) las aplica el servidor.
-export default function Reservas({ esAdmin, onCambio }) {
+export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
   const [busqueda, setBusqueda] = useState("");
   const [estado, setEstado] = useState("");
   const [pagina, setPagina] = useState(1);
@@ -82,6 +82,7 @@ export default function Reservas({ esAdmin, onCambio }) {
                 <td><span className={`badge ${INSIGNIA[r.estado_reserva]}`}>{NOMBRE_ESTADO[r.estado_reserva]}</span></td>
                 <td className="text-end text-nowrap">
                   <div className="btn-group btn-group-sm">
+                    {onVerCuenta && <button className="btn btn-outline-secondary" onClick={() => onVerCuenta(r.id)} aria-label={`Cuenta de la reserva ${r.codigo_reserva}`}>Cuenta</button>}
                     {EDITABLES.includes(r.estado_reserva) && <button className="btn btn-outline-primary" onClick={() => setEditando(r)} aria-label={`Editar reserva ${r.codigo_reserva}`}>Editar</button>}
                     {r.estado_reserva === "PENDIENTE" && <button className="btn btn-outline-success" onClick={() => confirmar(r)} aria-label={`Confirmar reserva ${r.codigo_reserva}`}>Confirmar</button>}
                     {["PENDIENTE", "CONFIRMADA"].includes(r.estado_reserva) && <button className="btn btn-outline-warning" onClick={() => cancelar(r)} aria-label={`Cancelar reserva ${r.codigo_reserva}`}>Cancelar</button>}

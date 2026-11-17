@@ -1,7 +1,7 @@
 from django.urls import include, path, re_path
 from rest_framework.routers import DefaultRouter
 
-from . import api, views
+from . import api, api_cobros, views
 
 router = DefaultRouter()
 router.register("habitaciones", api.HabitacionViewSet, basename="habitacion")
@@ -29,6 +29,14 @@ api_urls = [
     path("portal/<str:token>/catalogo/", api.PortalCatalogoView.as_view(), name="api-portal-catalogo"),
     path("portal/<str:token>/solicitudes/", api.PortalSolicitudesView.as_view(), name="api-portal-solicitudes"),
     path("booking/webhook/", api.WebhookBookingView.as_view(), name="api-booking-webhook"),
+    # Cobros: panel de cuenta de la reserva, caja y reembolsos
+    path("reservas/<int:pk>/cuenta/", api_cobros.CuentaReservaView.as_view(), name="api-cuenta"),
+    path("reservas/<int:pk>/cuenta/pagos/", api_cobros.RegistrarPagoView.as_view(), name="api-cuenta-pagos"),
+    path("reservas/<int:pk>/cuenta/cobro-online/", api_cobros.CobroOnlineView.as_view(), name="api-cuenta-cobro-online"),
+    path("reembolsos/<int:pk>/reintentar/", api_cobros.ReintentarReembolsoView.as_view(), name="api-reembolso-reintentar"),
+    path("caja/", api_cobros.CajaView.as_view(), name="api-caja"),
+    path("caja/abrir/", api_cobros.AbrirCajaView.as_view(), name="api-caja-abrir"),
+    path("caja/<int:pk>/cerrar/", api_cobros.CerrarCajaView.as_view(), name="api-caja-cerrar"),
 ]
 
 urlpatterns = [
@@ -39,5 +47,6 @@ urlpatterns = [
     path("app/", views.SpaView.as_view(), name="app"),
     re_path(r"^app/.+$", views.SpaView.as_view()),  # rutas internas de React
     path("portal/<str:token>/", views.PortalView.as_view(), name="portal"),
+    path("pagos/retorno/", api_cobros.RetornoPagoView.as_view(), name="pago-retorno"),  # vuelta desde la pasarela
     path("api/", include(api_urls)),
 ]

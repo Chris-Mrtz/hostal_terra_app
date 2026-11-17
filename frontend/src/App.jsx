@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api, ErrorApi } from "./api.js";
 import Calendario, { DIAS_VENTANA } from "./Calendario.jsx";
+import Caja from "./Caja.jsx";
+import { Alerta } from "./crud.jsx";
+import PanelCuenta from "./PanelCuenta.jsx";
 import PanelDisponibilidad from "./PanelDisponibilidad.jsx";
 import FormularioReserva from "./FormularioReserva.jsx";
 import Reportes from "./Reportes.jsx";
@@ -19,6 +22,7 @@ const MENU = [
   { id: "reservas", texto: "Reservas", listo: true },
   { id: "huespedes", texto: "Huéspedes", listo: true },
   { id: "habitaciones", texto: "Habitaciones", listo: true },
+  { id: "caja", texto: "Caja", listo: true },
   { id: "panel", texto: "Panel del día" },
   { id: "pos", texto: "Punto de venta" },
   { id: "reportes", texto: "Reportes", admin: true, listo: true },
@@ -70,6 +74,27 @@ export default function App({ sesion }) {
   const [habSugerida, setHabSugerida] = useState(null);
   const [reservando, setReservando] = useState(null);
   const [aviso, setAviso] = useState("");
+  // Cuenta de una reserva abierta (panel de cobros) y resultado del último cobro online.
+  const [cuentaId, setCuentaId] = useState(null);
+  const [avisoCobro, setAvisoCobro] = useState(null);
+  // Vuelta desde la pasarela de pago: /pagos/retorno/ redirige a /app/?cobro=...&reserva=... Se muestra el
+  // resultado y se reabre la cuenta de la reserva.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const cobro = q.get("cobro");
+    if (!cobro) return;
+    window.history.replaceState({}, "", window.location.pathname);
+    const textos = {
+      PAGADO: ["success", "El cobro con tarjeta fue aprobado."],
+      FALLIDO: ["warning", "El cobro con tarjeta no se concretó (rechazado, abandonado o vencido). No se cobró nada."],
+      PENDIENTE: ["info", "El cobro con tarjeta sigue pendiente de confirmación."],
+      ERROR: ["danger", q.get("detalle") || "No se pudo procesar el retorno de la pasarela de pago."],
+    };
+    const [tipo, texto] = textos[cobro] || textos.ERROR;
+    setAvisoCobro({ tipo, texto });
+    const reserva = Number(q.get("reserva"));
+    if (reserva) { setVista("reservas"); setCuentaId(reserva); }
+  }, []);
   // Solicitudes de cuenta pendientes (solo la administradora): contador en el menú, se actualiza al cambiar de pestaña.
   const [pendientes, setPendientes] = useState(0);
   const [tickPend, setTickPend] = useState(0);
@@ -114,10 +139,14 @@ export default function App({ sesion }) {
 
       {aviso && <div className="alert alert-success alert-dismissible" role="status">{aviso}<button className="btn-close" aria-label="Cerrar" onClick={() => setAviso("")} /></div>}
 
+      {avisoCobro && <Alerta tipo={avisoCobro.tipo} onCerrar={() => setAvisoCobro(null)}>{avisoCobro.texto}</Alerta>}
+
       {vista === "reportes" && sesion.es_admin ? (
         <Reportes />
+      ) : vista === "caja" ? (
+        <Caja esAdmin={sesion.es_admin} />
       ) : vista === "reservas" ? (
-        <Reservas esAdmin={sesion.es_admin} onCambio={refrescar} />
+        <Reservas esAdmin={sesion.es_admin} onCambio={refrescar} onVerCuenta={setCuentaId} />
       ) : vista === "huespedes" ? (
         <Huespedes esAdmin={sesion.es_admin} />
       ) : vista === "habitaciones" ? (
@@ -141,6 +170,8 @@ export default function App({ sesion }) {
           </div>
         </>
       )}
+
+      {cuentaId && <PanelCuenta reservaId={cuentaId} esAdmin={sesion.es_admin} onCerrar={() => setCuentaId(null)} onCambio={refrescar} />}
 
       {reservando && (
         <FormularioReserva habitacion={reservando} desde={seleccion.desde} hasta={seleccion.hasta} noches={nNoches} huespedes={huespedes}
