@@ -1,12 +1,35 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "./api.js";
-import { clp, iso, larga } from "./fechas.js";
+import { clp, iso, larga, noches, sumarDias } from "./fechas.js";
 
 const hoy = new Date();
-const primeroMes = iso(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
-const mesAnterior = [iso(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)), iso(new Date(hoy.getFullYear(), hoy.getMonth(), 0))];
+const GRAN = { dia: "por día", semana: "por semana", mes: "por mes" };
+const COLOR_CANAL = { BOOKING: "#5b7f9e", DIRECTA: "#1f4e45", WEB: "#c8763a" };
 
-const fmt = { ingresos_alojamiento: clp, ingresos_servicios: clp, ticket_promedio: clp, reservas_total: (v) => v, ocupacion: (v) => `${v} %` };
+// Periodos predefinidos: terminan hoy (inclusive). Los meses se restan desde hoy y se empieza al día siguiente.
+const PERIODOS = [
+  { id: "7d", etiqueta: "Últimos 7 días", rango: () => [sumarDias(iso(hoy), -6), iso(hoy)] },
+  { id: "30d", etiqueta: "Últimos 30 días", rango: () => [sumarDias(iso(hoy), -29), iso(hoy)] },
+  { id: "3m", etiqueta: "Últimos 3 meses", rango: () => rangoMeses(3) },
+  { id: "6m", etiqueta: "Últimos 6 meses", rango: () => rangoMeses(6) },
+  { id: "12m", etiqueta: "Últimos 12 meses", rango: () => rangoMeses(12) },
+  { id: "personalizado", etiqueta: "Personalizado" },
+];
+function rangoMeses(n) {
+  const d = new Date(hoy.getFullYear(), hoy.getMonth() - n, hoy.getDate());
+  if (d.getDate() !== hoy.getDate()) d.setDate(0); // 31 → mes más corto: último día de ese mes
+  return [sumarDias(iso(d), 1), iso(hoy)];
+}
+const rangoAnterior = ([d, h]) => {
+  const dias = noches(d, h) + 1;
+  const fin = sumarDias(d, -1);
+  return [sumarDias(fin, -(dias - 1)), fin];
+};
+
+const fmt = {
+  ingresos_alojamiento: clp, ingresos_servicios: clp, ticket_promedio: clp, reservas_total: (v) => v,
+  ocupacion: (v) => `${v} %`, tasa_cancelacion: (v) => `${v} %`, estadia_promedio: (v) => v,
+};
 
 // Barra horizontal con Bootstrap: el valor siempre va escrito, no depende del color.
 function Barra({ etiqueta, valor, max, texto }) {
@@ -21,9 +44,79 @@ function Barra({ etiqueta, valor, max, texto }) {
   );
 }
 
+// Gráfico de barras apilado por canal en SVG propio (sin librerías): cada barra lleva su total escrito.
+function escalaY(max) {
+  if (max <= 5) return { tope: 5, paso: 1 };
+  const paso = [2, 5, 10, 20, 50, 100, 200, 500].find((p) => max / p <= 5) || 1000;
+  return { tope: Math.ceil(max / paso) * paso, paso };
+}
+
+function GraficoEvolucion({ ev, canales }) {
+  const W = 800, H = 280, ml = 36, mr = 8, mt = 18, mb = 34;
+  const tramos = ev.tramos;
+  const { tope, paso } = escalaY(Math.max(0, ...tramos.map((t) => t.total)));
+  const ancho = (W - ml - mr) / tramos.length;
+  const barra = Math.min(48, ancho * 0.7);
+  const y = (v) => mt + (H - mt - mb) * (1 - v / tope);
+  const cadaN = Math.ceil(tramos.length / 16); // etiquetas del eje X sin amontonarse
+  const ticks = []; for (let v = 0; v <= tope; v += paso) ticks.push(v);
+  const total = tramos.reduce((a, t) => a + t.total, 0);
+  return (
+    <>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Evolución de reservas ${GRAN[ev.granularidad]}: ${total} reservas en ${tramos.length} tramos`} style={{ width: "100%", height: "auto" }}>
+        {ticks.map((v) => (
+          <g key={v}>
+            <line x1={ml} x2={W - mr} y1={y(v)} y2={y(v)} stroke="#dee2e6" strokeWidth="1" />
+            <text x={ml - 6} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#6c757d">{v}</text>
+          </g>
+        ))}
+        {tramos.map((t, i) => {
+          const x = ml + ancho * i + (ancho - barra) / 2;
+          let acum = 0;
+          return (
+            <g key={t.desde}>
+              <title>{`${larga(t.desde)} → ${larga(t.hasta)}: ${t.total} reserva(s)`}</title>
+              {canales.map((c) => {
+                const n = t.por_canal[c.canal] || 0;
+                if (!n) return null;
+                const y1 = y(acum + n), alto = y(acum) - y1; acum += n;
+                return <rect key={c.canal} x={x} y={y1} width={barra} height={alto} fill={COLOR_CANAL[c.canal]} />;
+              })}
+              {t.total > 0 && <text x={x + barra / 2} y={y(t.total) - 4} textAnchor="middle" fontSize="11" fontWeight="600" fill="#212529">{t.total}</text>}
+              {i % cadaN === 0 && <text x={x + barra / 2} y={H - mb + 16} textAnchor="middle" fontSize="11" fill="#6c757d">{t.etiqueta}</text>}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="d-flex flex-wrap gap-3 small mt-1">
+        {canales.map((c) => <span key={c.canal}><span className="d-inline-block me-1 align-middle" style={{ width: 12, height: 12, background: COLOR_CANAL[c.canal] }} />{c.etiqueta}</span>)}
+      </div>
+    </>
+  );
+}
+
+function TablaEvolucion({ ev, canales }) {
+  return (
+    <div className="table-responsive">
+      <table className="table table-sm mb-0 align-middle">
+        <thead><tr><th>Tramo</th>{canales.map((c) => <th key={c.canal} className="text-end">{c.etiqueta}</th>)}<th className="text-end">Total</th><th className="text-end">Noches ocupadas</th><th className="text-end">Ocupación</th></tr></thead>
+        <tbody>
+          {ev.tramos.map((t) => (
+            <tr key={t.desde}>
+              <td>{ev.granularidad === "dia" ? larga(t.desde) : `${larga(t.desde)} → ${larga(t.hasta)}`}</td>
+              {canales.map((c) => <td key={c.canal} className="text-end">{t.por_canal[c.canal] || 0}</td>)}
+              <td className="text-end fw-semibold">{t.total}</td><td className="text-end">{t.noches_ocupadas}</td><td className="text-end">{t.ocupacion_pct} %</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Tarjeta({ titulo, valor, detalle }) {
   return (
-    <div className="col-6 col-lg-3">
+    <div className="col-6 col-lg-4">
       <div className="card h-100"><div className="card-body">
         <div className="text-secondary small">{titulo}</div>
         <div className="fs-4 fw-semibold">{valor}</div>
@@ -43,6 +136,16 @@ function Resumen({ r }) {
         <Tarjeta titulo="Ticket promedio" valor={clp(r.ticket_promedio)} />
         <Tarjeta titulo="Ingresos por servicios" valor={clp(r.ingresos_servicios)} />
         <Tarjeta titulo="Reservas" valor={r.reservas_total} detalle="llegadas del periodo, sin canceladas" />
+        <Tarjeta titulo="Cancelaciones" valor={`${r.tasa_cancelacion} %`} detalle={`${r.reservas_canceladas} cancelada(s)`} />
+        <Tarjeta titulo="Estadía promedio" valor={`${r.estadia_promedio} noches`} />
+      </div>
+      <div className="card mb-3">
+        <div className="card-header fw-semibold">Evolución de reservas ({GRAN[r.evolucion.granularidad]})</div>
+        <div className="card-body"><GraficoEvolucion ev={r.evolucion} canales={r.reservas_por_canal} /></div>
+        <details>
+          <summary className="px-3 py-2 small border-top">Ver detalle por tramo</summary>
+          <TablaEvolucion ev={r.evolucion} canales={r.reservas_por_canal} />
+        </details>
       </div>
       <div className="row g-3">
         <div className="col-md-6"><div className="card h-100"><div className="card-header fw-semibold">Ocupación</div><div className="card-body">
@@ -90,20 +193,30 @@ function Comparacion({ variaciones, actual, comparado }) {
   );
 }
 
-// Reportes por periodo con comparación por rango elegido a mano (RF-14). Solo ADMIN; el servidor también lo bloquea.
+// Reportes por periodo con gráfico de evolución y comparación (RF-14). Solo ADMIN; el servidor también lo bloquea.
 export default function Reportes() {
-  const [p, setP] = useState({ desde: primeroMes, hasta: iso(hoy) });
-  const [comparar, setComparar] = useState(false);
-  const [c, setC] = useState({ desde: mesAnterior[0], hasta: mesAnterior[1] });
+  const [periodo, setPeriodo] = useState("30d");
+  const [p, setP] = useState({ desde: sumarDias(iso(hoy), -29), hasta: iso(hoy) }); // solo para «Personalizado»
+  const [comparar, setComparar] = useState("no"); // no | anterior | personalizado
+  const [c, setC] = useState({ desde: sumarDias(iso(hoy), -59), hasta: sumarDias(iso(hoy), -30) });
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
 
+  const rango = useCallback(() => {
+    const def = PERIODOS.find((x) => x.id === periodo);
+    return def.rango ? def.rango() : [p.desde, p.hasta];
+  }, [periodo, p]);
+
   const params = useCallback(() => {
-    const q = { desde: p.desde, hasta: p.hasta };
-    if (comparar) { q.comparar_desde = c.desde; q.comparar_hasta = c.hasta; }
+    const r = rango();
+    const q = { desde: r[0], hasta: r[1] };
+    if (comparar !== "no") {
+      const [cd, ch] = comparar === "anterior" ? rangoAnterior(r) : [c.desde, c.hasta];
+      q.comparar_desde = cd; q.comparar_hasta = ch;
+    }
     return q;
-  }, [p, c, comparar]);
+  }, [rango, c, comparar]);
 
   const generar = useCallback(async (e) => {
     e?.preventDefault();
@@ -113,7 +226,8 @@ export default function Reportes() {
     finally { setCargando(false); }
   }, [params]);
 
-  useEffect(() => { generar(); /* primera carga */ }, []); // eslint-disable-line
+  // Los periodos predefinidos y la comparación se aplican al elegirlos; «Personalizado» espera al botón.
+  useEffect(() => { if (periodo !== "personalizado" && (comparar !== "personalizado")) generar(); }, [periodo, comparar]); // eslint-disable-line
 
   const descarga = (formato) => `/api/reportes/exportar/?${new URLSearchParams({ ...params(), formato })}`;
   const campo = (obj, set, k, etiqueta, id) => (
@@ -122,21 +236,30 @@ export default function Reportes() {
       <input id={id} type="date" required className="form-control form-control-sm" value={obj[k]} onChange={(e) => set({ ...obj, [k]: e.target.value })} />
     </div>
   );
+  const [rd, rh] = rango();
 
   return (
     <>
       <form className="card mb-3" onSubmit={generar}>
         <div className="card-body">
           <div className="row g-2 align-items-end">
-            {campo(p, setP, "desde", "Desde", "rp-desde")}
-            {campo(p, setP, "hasta", "Hasta", "rp-hasta")}
-            <div className="col-12 col-md-6 d-flex flex-wrap gap-2 align-items-end">
-              <div className="form-check me-2">
-                <input id="rp-comp" type="checkbox" className="form-check-input" checked={comparar} onChange={(e) => setComparar(e.target.checked)} />
-                <label className="form-check-label" htmlFor="rp-comp">Comparar con otro periodo</label>
-              </div>
+            <div className="col-12 col-md-3">
+              <label className="form-label small mb-1" htmlFor="rp-periodo">Período</label>
+              <select id="rp-periodo" className="form-select form-select-sm" value={periodo} onChange={(e) => setPeriodo(e.target.value)}>
+                {PERIODOS.map((x) => <option key={x.id} value={x.id}>{x.etiqueta}</option>)}
+              </select>
             </div>
-            {comparar && <>{campo(c, setC, "desde", "Comparar desde", "rc-desde")}{campo(c, setC, "hasta", "Comparar hasta", "rc-hasta")}</>}
+            {periodo === "personalizado" && <>{campo(p, setP, "desde", "Desde", "rp-desde")}{campo(p, setP, "hasta", "Hasta", "rp-hasta")}</>}
+            {periodo !== "personalizado" && <div className="col-12 col-md-4 small text-secondary">{larga(rd)} → {larga(rh)}</div>}
+            <div className="col-12 col-md-3">
+              <label className="form-label small mb-1" htmlFor="rp-comp">Comparar con</label>
+              <select id="rp-comp" className="form-select form-select-sm" value={comparar} onChange={(e) => setComparar(e.target.value)}>
+                <option value="no">Sin comparación</option>
+                <option value="anterior">Período anterior equivalente</option>
+                <option value="personalizado">Otro rango…</option>
+              </select>
+            </div>
+            {comparar === "personalizado" && <>{campo(c, setC, "desde", "Comparar desde", "rc-desde")}{campo(c, setC, "hasta", "Comparar hasta", "rc-hasta")}</>}
           </div>
           <div className="d-flex flex-wrap gap-2 mt-3">
             <button className="btn btn-primary btn-sm" disabled={cargando}>{cargando ? "Generando…" : "Generar reporte"}</button>
