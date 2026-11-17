@@ -10,8 +10,8 @@ import csv
 import io
 from datetime import date, datetime, time, timedelta
 
-from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Sum, Value, DateField
-from django.db.models.functions import Greatest, Least, TruncMonth
+from django.db.models import Avg, Count, DateField, DurationField, F, Sum, Value
+from django.db.models.functions import Greatest, Least, TruncDay, TruncMonth, TruncWeek
 from django.utils import timezone
 
 from .models import (
@@ -19,6 +19,8 @@ from .models import (
 )
 
 MAX_DIAS = 366
+# Granularidad del gráfico de evolución según el largo del periodo: día, semana (lunes) o mes.
+UMBRAL_DIA, UMBRAL_SEMANA = 31, 93
 
 
 def _limites(desde: date, hasta: date):
@@ -27,6 +29,75 @@ def _limites(desde: date, hasta: date):
     ini = timezone.make_aware(datetime.combine(desde, time.min), zona)
     fin = timezone.make_aware(datetime.combine(hasta + timedelta(days=1), time.min), zona)
     return ini, fin
+
+
+def _pct(parte, total):
+    """Porcentaje con un decimal; 0.0 si el total es 0."""
+    return round(parte * 100 / total, 1) if total else 0.0
+
+
+def _noches_ocupadas(no_canceladas, desde: date, hasta: date) -> int:
+    """Noches de reservas no canceladas recortadas a [desde, hasta]; la salida no ocupa la noche."""
+    fin_noches = hasta + timedelta(days=1)
+    noches = Least(F("fecha_fin"), Value(fin_noches, output_field=DateField())) - Greatest(
+        F("fecha_inicio"), Value(desde, output_field=DateField())
+    )
+    recortadas = no_canceladas.filter(fecha_inicio__lt=fin_noches, fecha_fin__gt=desde).aggregate(
+        total=Sum(noches, output_field=DurationField())
+    )["total"]
+    return round(recortadas.total_seconds() / 86400) if recortadas else 0
+
+
+def _granularidad(dias: int) -> str:
+    return "dia" if dias <= UMBRAL_DIA else "semana" if dias <= UMBRAL_SEMANA else "mes"
+
+
+def _inicio_tramo(d: date, gran: str) -> date:
+    if gran == "semana":
+        return d - timedelta(days=d.weekday())
+    if gran == "mes":
+        return d.replace(day=1)
+    return d
+
+
+def _siguiente_tramo(d: date, gran: str) -> date:
+    if gran == "dia":
+        return d + timedelta(days=1)
+    if gran == "semana":
+        return d + timedelta(days=7)
+    return (d.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+
+def _evolucion(no_canceladas, desde: date, hasta: date, n_habitaciones: int) -> dict:
+    """Reservas que llegan en cada tramo, por canal (annotate con Trunc), con los tramos vacíos en 0."""
+    dias = (hasta - desde).days + 1
+    gran = _granularidad(dias)
+    trunc = {"dia": TruncDay, "semana": TruncWeek, "mes": TruncMonth}[gran]
+    filas = (
+        no_canceladas.filter(fecha_inicio__gte=desde, fecha_inicio__lte=hasta)
+        .annotate(tramo=trunc("fecha_inicio")).values("tramo", "canal_origen").annotate(n=Count("id"))
+    )
+    conteo = {}
+    for f in filas:
+        t = f["tramo"]
+        t = t.date() if isinstance(t, datetime) else t
+        conteo.setdefault(t, {})[f["canal_origen"]] = f["n"]
+
+    tramos, ini = [], _inicio_tramo(desde, gran)
+    while ini <= hasta:
+        sig = _siguiente_tramo(ini, gran)
+        t_desde, t_hasta = max(ini, desde), min(sig - timedelta(days=1), hasta)  # recortado al periodo
+        por_canal = {c.value: conteo.get(ini, {}).get(c.value, 0) for c in CanalOrigen}
+        noches = _noches_ocupadas(no_canceladas, t_desde, t_hasta)
+        disponibles = n_habitaciones * ((t_hasta - t_desde).days + 1)
+        etiqueta = ini.strftime("%Y-%m") if gran == "mes" else ini.strftime("%d-%m")
+        tramos.append({
+            "etiqueta": etiqueta, "desde": t_desde.isoformat(), "hasta": t_hasta.isoformat(),
+            "total": sum(por_canal.values()), "por_canal": por_canal,
+            "noches_ocupadas": noches, "ocupacion_pct": _pct(noches, disponibles),
+        })
+        ini = sig
+    return {"granularidad": gran, "tramos": tramos}
 
 
 def calcular(desde: date, hasta: date) -> dict:
@@ -61,38 +132,29 @@ def calcular(desde: date, hasta: date) -> dict:
     ingresos_servicios = sum(c["total"] for c in servicios_categoria)
 
     # --- Reservas por canal (sin canceladas): estadías que LLEGAN en el periodo ----
-    reservas = Reserva.objects.exclude(estado_reserva=EstadoReserva.CANCELADA).filter(
-        fecha_inicio__gte=desde, fecha_inicio__lte=hasta
-    )
+    no_canceladas = Reserva.objects.exclude(estado_reserva=EstadoReserva.CANCELADA)
+    reservas = no_canceladas.filter(fecha_inicio__gte=desde, fecha_inicio__lte=hasta)
     total_reservas = reservas.aggregate(n=Count("id"))["n"]
     por_canal = {f["canal_origen"]: f["n"] for f in reservas.values("canal_origen").annotate(n=Count("id"))}
     canales = [
-        {
-            "canal": c.value, "etiqueta": c.label, "cantidad": por_canal.get(c.value, 0),
-            "porcentaje": round(por_canal.get(c.value, 0) * 100 / total_reservas, 1) if total_reservas else 0.0,
-        }
+        {"canal": c.value, "etiqueta": c.label, "cantidad": (n := por_canal.get(c.value, 0)), "porcentaje": _pct(n, total_reservas)}
         for c in CanalOrigen
     ]
 
+    # --- Cancelaciones y estadía promedio (de las reservas que llegan en el periodo) ----
+    canceladas = Reserva.objects.filter(
+        estado_reserva=EstadoReserva.CANCELADA, fecha_inicio__gte=desde, fecha_inicio__lte=hasta
+    ).count()
+    tasa_cancelacion = _pct(canceladas, total_reservas + canceladas)
+    suma_noches = reservas.aggregate(t=Sum(F("fecha_fin") - F("fecha_inicio"), output_field=DurationField()))["t"]
+    estadia_promedio = round(suma_noches.total_seconds() / 86400 / total_reservas, 1) if total_reservas else 0.0
+
     # --- Ocupación: noches recortadas al periodo ÷ (habitaciones × días) -----------
-    # noches = min(salida, hasta+1) - max(llegada, desde); la salida no ocupa la noche.
-    fin_noches = hasta + timedelta(days=1)
-    recortadas = (
-        Reserva.objects.exclude(estado_reserva=EstadoReserva.CANCELADA)
-        .filter(fecha_inicio__lt=fin_noches, fecha_fin__gt=desde)
-        .annotate(
-            noches_periodo=ExpressionWrapper(
-                Least(F("fecha_fin"), Value(fin_noches, output_field=DateField()))
-                - Greatest(F("fecha_inicio"), Value(desde, output_field=DateField())),
-                output_field=DurationField(),
-            )
-        )
-        .aggregate(total=Sum("noches_periodo"))["total"]
-    )
-    noches_ocupadas = round(recortadas.total_seconds() / 86400) if recortadas else 0
+    noches_ocupadas = _noches_ocupadas(no_canceladas, desde, hasta)
     # Las 6 habitaciones siempre: el denominador no cambia si una se bloquea, y los periodos son comparables.
-    noches_disponibles = Habitacion.objects.count() * dias
-    ocupacion_pct = round(noches_ocupadas * 100 / noches_disponibles, 1) if noches_disponibles else 0.0
+    n_habitaciones = Habitacion.objects.count()
+    noches_disponibles = n_habitaciones * dias
+    ocupacion_pct = _pct(noches_ocupadas, noches_disponibles)
 
     return {
         "periodo": {"desde": desde.isoformat(), "hasta": hasta.isoformat(), "dias": dias},
@@ -104,6 +166,10 @@ def calcular(desde: date, hasta: date) -> dict:
         "servicios_por_categoria": servicios_categoria,
         "reservas_total": total_reservas,
         "reservas_por_canal": canales,
+        "reservas_canceladas": canceladas,
+        "tasa_cancelacion": tasa_cancelacion,
+        "estadia_promedio": estadia_promedio,
+        "evolucion": _evolucion(no_canceladas, desde, hasta, n_habitaciones),
         "ocupacion": {"noches_ocupadas": noches_ocupadas, "noches_disponibles": noches_disponibles, "porcentaje": ocupacion_pct},
     }
 
@@ -114,19 +180,20 @@ INDICADORES = (
     ("ticket_promedio", "Ticket promedio (CLP)", lambda r: r["ticket_promedio"]),
     ("reservas_total", "Reservas (sin canceladas)", lambda r: r["reservas_total"]),
     ("ocupacion", "Ocupación (%)", lambda r: r["ocupacion"]["porcentaje"]),
+    ("tasa_cancelacion", "Tasa de cancelación (%)", lambda r: r["tasa_cancelacion"]),
+    ("estadia_promedio", "Estadía promedio (noches)", lambda r: r["estadia_promedio"]),
 )
 
 
 def comparar(actual: dict, anterior: dict) -> list[dict]:
     """Diferencia absoluta y porcentual de cada indicador (porcentaje nulo si el periodo base vale 0)."""
-    filas = []
-    for clave, etiqueta, valor in INDICADORES:
-        a, b = valor(actual), valor(anterior)
-        filas.append({
-            "clave": clave, "etiqueta": etiqueta, "actual": a, "comparado": b,
-            "diferencia": round(a - b, 1), "porcentaje": round((a - b) * 100 / b, 1) if b else None,
-        })
-    return filas
+    return [
+        {
+            "clave": clave, "etiqueta": etiqueta, "actual": (a := valor(actual)), "comparado": (b := valor(anterior)),
+            "diferencia": round(a - b, 1), "porcentaje": _pct(a - b, b) if b else None,
+        }
+        for clave, etiqueta, valor in INDICADORES
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -142,17 +209,23 @@ def _celda_segura(valor):
 def _tablas(reporte: dict, comparado: dict | None, filas_comp: list[dict] | None):
     """Estructura común para CSV y PDF: lista de (título, encabezados, filas)."""
     p = reporte["periodo"]
-    tablas = [("Resumen " + f"{p['desde']} a {p['hasta']}", ["Indicador", "Valor"], [
+    tablas = [(f"Resumen {p['desde']} a {p['hasta']}", ["Indicador", "Valor"], [
         ["Ingresos por alojamiento (CLP)", reporte["ingresos_alojamiento"]],
         ["Pagos registrados", reporte["cantidad_pagos"]],
         ["Ticket promedio (CLP)", reporte["ticket_promedio"]],
         ["Ingresos por servicios (CLP)", reporte["ingresos_servicios"]],
         ["Reservas (sin canceladas)", reporte["reservas_total"]],
+        ["Reservas canceladas", reporte["reservas_canceladas"]],
+        ["Tasa de cancelación (%)", reporte["tasa_cancelacion"]],
+        ["Estadía promedio (noches)", reporte["estadia_promedio"]],
         ["Noches ocupadas", reporte["ocupacion"]["noches_ocupadas"]],
         ["Noches disponibles", reporte["ocupacion"]["noches_disponibles"]],
         ["Ocupación (%)", reporte["ocupacion"]["porcentaje"]],
     ])]
     tablas.append(("Ingresos por mes", ["Mes", "Total (CLP)"], [[m["mes"], m["total"]] for m in reporte["ingresos_por_mes"]] or [["—", 0]]))
+    ev = reporte["evolucion"]
+    tablas.append((f"Evolución de reservas (por {ev['granularidad']})", ["Tramo", "Desde", "Hasta"] + [c.label for c in CanalOrigen] + ["Total", "Noches ocupadas", "Ocupación (%)"],
+                   [[t["etiqueta"], t["desde"], t["hasta"]] + [t["por_canal"][c.value] for c in CanalOrigen] + [t["total"], t["noches_ocupadas"], t["ocupacion_pct"]] for t in ev["tramos"]]))
     tablas.append(("Servicios por categoría", ["Categoría", "Total (CLP)"], [[c["etiqueta"], c["total"]] for c in reporte["servicios_por_categoria"]]))
     tablas.append(("Reservas por canal", ["Canal", "Reservas", "%"], [[c["etiqueta"], c["cantidad"], c["porcentaje"]] for c in reporte["reservas_por_canal"]]))
     if filas_comp:
@@ -190,15 +263,13 @@ def exportar_pdf(reporte, comparado=None, filas_comp=None) -> bytes:
     elementos = [Paragraph("Hostal Terra — Reporte de gestión", estilos["Title"]),
                  Paragraph(f"Periodo: {p['desde']} a {p['hasta']} ({p['dias']} días). Generado: {timezone.localtime():%d-%m-%Y %H:%M}", estilos["Normal"]),
                  Spacer(1, 6 * mm)]
+    estilo_tabla = TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e9ecef")), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 9), ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#adb5bd")),
+        ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
+    ])
     for titulo, cab, filas in _tablas(reporte, comparado, filas_comp):
-        elementos.append(Paragraph(titulo, estilos["Heading3"]))
         datos = [cab] + [[f"{c:,}".replace(",", ".") if isinstance(c, int) else c for c in fila] for fila in filas]
-        t = Table(datos, hAlign="LEFT", repeatRows=1)
-        t.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e9ecef")), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, -1), 9), ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#adb5bd")),
-            ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
-        ]))
-        elementos += [t, Spacer(1, 4 * mm)]
+        elementos += [Paragraph(titulo, estilos["Heading3"]), Table(datos, hAlign="LEFT", repeatRows=1, style=estilo_tabla), Spacer(1, 4 * mm)]
     doc.build(elementos)
     return buffer.getvalue()
