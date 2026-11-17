@@ -69,8 +69,10 @@ def _siguiente_tramo(d: date, gran: str) -> date:
     return (d.replace(day=28) + timedelta(days=4)).replace(day=1)
 
 
-def _evolucion(no_canceladas, desde: date, hasta: date, n_habitaciones: int) -> dict:
-    """Reservas que llegan en cada tramo, por canal (annotate con Trunc), con los tramos vacíos en 0."""
+def _evolucion(no_canceladas, pagos, reembolsos, desde: date, hasta: date, n_habitaciones: int) -> dict:
+    """Por tramo: reservas que llegan (por canal), ingresos netos de reembolsos y cantidad de pagos.
+
+    Usa annotate con Trunc y deja los tramos vacíos en 0."""
     dias = (hasta - desde).days + 1
     gran = _granularidad(dias)
     trunc = {"dia": TruncDay, "semana": TruncWeek, "mes": TruncMonth}[gran]
@@ -84,6 +86,17 @@ def _evolucion(no_canceladas, desde: date, hasta: date, n_habitaciones: int) -> 
         t = t.date() if isinstance(t, datetime) else t
         conteo.setdefault(t, {})[f["canal_origen"]] = f["n"]
 
+    def _por_tramo(qs, campo, **agregados):
+        """Un valor por tramo (annotate + Trunc sobre un campo de fecha y hora)."""
+        sal = {}
+        for f in qs.annotate(tramo=trunc(campo)).values("tramo").annotate(**agregados):
+            t = f["tramo"]
+            sal[t.date() if isinstance(t, datetime) else t] = f
+        return sal
+
+    cobrado = _por_tramo(pagos, "fecha_pago", total=Sum("monto_total"), n=Count("id"))
+    devuelto = _por_tramo(reembolsos, "fecha_completado", total=Sum("monto"))
+
     tramos, ini = [], _inicio_tramo(desde, gran)
     while ini <= hasta:
         sig = _siguiente_tramo(ini, gran)
@@ -96,6 +109,8 @@ def _evolucion(no_canceladas, desde: date, hasta: date, n_habitaciones: int) -> 
             "etiqueta": etiqueta, "desde": t_desde.isoformat(), "hasta": t_hasta.isoformat(),
             "total": sum(por_canal.values()), "por_canal": por_canal,
             "noches_ocupadas": noches, "ocupacion_pct": _pct(noches, disponibles),
+            "ingresos": int((cobrado.get(ini) or {}).get("total") or 0) - int((devuelto.get(ini) or {}).get("total") or 0),
+            "cantidad_pagos": (cobrado.get(ini) or {}).get("n", 0),
         })
         ini = sig
     return {"granularidad": gran, "tramos": tramos}
@@ -179,7 +194,7 @@ def calcular(desde: date, hasta: date) -> dict:
         "reservas_canceladas": canceladas,
         "tasa_cancelacion": tasa_cancelacion,
         "estadia_promedio": estadia_promedio,
-        "evolucion": _evolucion(no_canceladas, desde, hasta, n_habitaciones),
+        "evolucion": _evolucion(no_canceladas, pagos, reembolsos, desde, hasta, n_habitaciones),
         "ocupacion": {"noches_ocupadas": noches_ocupadas, "noches_disponibles": noches_disponibles, "porcentaje": ocupacion_pct},
     }
 
@@ -234,8 +249,8 @@ def _tablas(reporte: dict, comparado: dict | None, filas_comp: list[dict] | None
     ])]
     tablas.append(("Ingresos por mes", ["Mes", "Total (CLP)"], [[m["mes"], m["total"]] for m in reporte["ingresos_por_mes"]] or [["—", 0]]))
     ev = reporte["evolucion"]
-    tablas.append((f"Evolución de reservas (por {ev['granularidad']})", ["Tramo", "Desde", "Hasta"] + [c.label for c in CanalOrigen] + ["Total", "Noches ocupadas", "Ocupación (%)"],
-                   [[t["etiqueta"], t["desde"], t["hasta"]] + [t["por_canal"][c.value] for c in CanalOrigen] + [t["total"], t["noches_ocupadas"], t["ocupacion_pct"]] for t in ev["tramos"]]))
+    tablas.append((f"Evolución de reservas (por {ev['granularidad']})", ["Tramo", "Desde", "Hasta"] + [c.label for c in CanalOrigen] + ["Total", "Noches ocupadas", "Ocupación (%)", "Ingresos (CLP)", "Pagos"],
+                   [[t["etiqueta"], t["desde"], t["hasta"]] + [t["por_canal"][c.value] for c in CanalOrigen] + [t["total"], t["noches_ocupadas"], t["ocupacion_pct"], t["ingresos"], t["cantidad_pagos"]] for t in ev["tramos"]]))
     tablas.append(("Servicios por categoría", ["Categoría", "Total (CLP)"], [[c["etiqueta"], c["total"]] for c in reporte["servicios_por_categoria"]]))
     tablas.append(("Reservas por canal", ["Canal", "Reservas", "%"], [[c["etiqueta"], c["cantidad"], c["porcentaje"]] for c in reporte["reservas_por_canal"]]))
     if filas_comp:

@@ -95,17 +95,64 @@ function GraficoEvolucion({ ev, canales }) {
   );
 }
 
+// Ingresos ($, barras) y cantidad de pagos (línea) por tramo, con dos ejes, como un gráfico combinado.
+const abrev = (v) => (v >= 1e6 ? `$ ${+(v / 1e6).toFixed(1)} M` : v >= 1e3 ? `$ ${+(v / 1e3).toFixed(0)} mil` : `$ ${v}`);
+
+function GraficoIngresos({ ev }) {
+  const W = 800, H = 280, ml = 62, mr = 34, mt = 18, mb = 34;
+  const tramos = ev.tramos;
+  const ym = escalaY(Math.max(0, ...tramos.map((t) => t.ingresos)) / 1000); // en miles de pesos para elegir la escala
+  const topeI = ym.tope * 1000, pasoI = ym.paso * 1000;
+  const yc = escalaY(Math.max(0, ...tramos.map((t) => t.cantidad_pagos)));
+  const ancho = (W - ml - mr) / tramos.length;
+  const barra = Math.min(48, ancho * 0.7);
+  const yI = (v) => mt + (H - mt - mb) * (1 - v / topeI);
+  const yC = (v) => mt + (H - mt - mb) * (1 - v / yc.tope);
+  const cx = (i) => ml + ancho * i + ancho / 2;
+  const cadaN = Math.ceil(tramos.length / 16);
+  const ticks = []; for (let v = 0; v <= topeI; v += pasoI) ticks.push(v);
+  const ticksC = []; for (let v = 0; v <= yc.tope; v += yc.paso) ticksC.push(v);
+  const linea = tramos.map((t, i) => `${i ? "L" : "M"}${cx(i)},${yC(t.cantidad_pagos)}`).join(" ");
+  const total = tramos.reduce((a, t) => a + t.ingresos, 0);
+  return (
+    <>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Ingresos ${GRAN[ev.granularidad]}: ${clp(total)} en ${tramos.length} tramos`} style={{ width: "100%", height: "auto" }}>
+        {ticks.map((v) => (
+          <g key={v}>
+            <line x1={ml} x2={W - mr} y1={yI(v)} y2={yI(v)} stroke="#e9ecef" strokeWidth="1" />
+            <text x={ml - 6} y={yI(v) + 4} textAnchor="end" fontSize="11" fill="#6c757d">{abrev(v)}</text>
+          </g>
+        ))}
+        {ticksC.map((v) => <text key={v} x={W - mr + 6} y={yC(v) + 4} fontSize="11" fill="#6c757d">{v}</text>)}
+        {tramos.map((t, i) => (
+          <g key={t.desde}>
+            <title>{`${larga(t.desde)} → ${larga(t.hasta)}: ${clp(t.ingresos)} · ${t.cantidad_pagos} pago(s)`}</title>
+            {t.ingresos > 0 && <rect x={cx(i) - barra / 2} y={yI(t.ingresos)} width={barra} height={yI(0) - yI(t.ingresos)} rx="5" fill="#1b4a80" />}
+            {i % cadaN === 0 && <text x={cx(i)} y={H - mb + 16} textAnchor="middle" fontSize="11" fill="#6c757d">{t.etiqueta}</text>}
+          </g>
+        ))}
+        <path d={linea} fill="none" stroke="#ff7a50" strokeWidth="2.5" strokeLinejoin="round" />
+        {tramos.map((t, i) => <circle key={t.desde} cx={cx(i)} cy={yC(t.cantidad_pagos)} r="4" fill="#ff7a50" />)}
+      </svg>
+      <div className="d-flex flex-wrap gap-3 small mt-1">
+        <span><span className="d-inline-block me-1 align-middle rounded-circle" style={{ width: 10, height: 10, background: "#ff7a50" }} />Cantidad de pagos</span>
+        <span><span className="d-inline-block me-1 align-middle rounded-circle" style={{ width: 10, height: 10, background: "#1b4a80" }} />Ingresos $ (netos de reembolsos)</span>
+      </div>
+    </>
+  );
+}
+
 function TablaEvolucion({ ev, canales }) {
   return (
     <div className="table-responsive">
       <table className="table table-sm mb-0 align-middle">
-        <thead><tr><th>Tramo</th>{canales.map((c) => <th key={c.canal} className="text-end">{c.etiqueta}</th>)}<th className="text-end">Total</th><th className="text-end">Noches ocupadas</th><th className="text-end">Ocupación</th></tr></thead>
+        <thead><tr><th>Tramo</th>{canales.map((c) => <th key={c.canal} className="text-end">{c.etiqueta}</th>)}<th className="text-end">Total</th><th className="text-end">Noches ocupadas</th><th className="text-end">Ocupación</th><th className="text-end">Ingresos</th><th className="text-end">Pagos</th></tr></thead>
         <tbody>
           {ev.tramos.map((t) => (
             <tr key={t.desde}>
               <td>{ev.granularidad === "dia" ? larga(t.desde) : `${larga(t.desde)} → ${larga(t.hasta)}`}</td>
               {canales.map((c) => <td key={c.canal} className="text-end">{t.por_canal[c.canal] || 0}</td>)}
-              <td className="text-end fw-semibold">{t.total}</td><td className="text-end">{t.noches_ocupadas}</td><td className="text-end">{t.ocupacion_pct} %</td>
+              <td className="text-end fw-semibold">{t.total}</td><td className="text-end">{t.noches_ocupadas}</td><td className="text-end">{t.ocupacion_pct} %</td><td className="text-end">{clp(t.ingresos)}</td><td className="text-end">{t.cantidad_pagos}</td>
             </tr>
           ))}
         </tbody>
@@ -142,6 +189,10 @@ function Resumen({ r }) {
       <div className="card mb-3">
         <div className="card-header fw-semibold">Evolución de reservas ({GRAN[r.evolucion.granularidad]})</div>
         <div className="card-body"><GraficoEvolucion ev={r.evolucion} canales={r.reservas_por_canal} /></div>
+      </div>
+      <div className="card mb-3">
+        <div className="card-header fw-semibold">Evolución de ingresos ({GRAN[r.evolucion.granularidad]})</div>
+        <div className="card-body"><GraficoIngresos ev={r.evolucion} /></div>
         <details>
           <summary className="px-3 py-2 small border-top">Ver detalle por tramo</summary>
           <TablaEvolucion ev={r.evolucion} canales={r.reservas_por_canal} />
