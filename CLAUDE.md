@@ -86,7 +86,8 @@ python manage.py runserver
   `@demo.hostalterra.cl`, servicios `(demo)`); `--eliminar [--si]` borra solo esos datos y
   `--reiniciar` los recrea. La semilla es fija y las fechas son relativas a hoy.
 - `python manage.py sincronizar_booking` ejecuta la conciliación y los reintentos de sincronización.
-- Tests unitarios en `gestion/test/` (`python manage.py test gestion`); la cobertura aún es parcial
+- Tests unitarios en `gestion/test/` (`python manage.py test gestion`, o `pip install -r requirements-dev.txt && pytest`, que también
+  corre los tests escritos con pytest); la cobertura aún es parcial
   (RUT, cobros, utilidades de API). `python manage.py check --deploy` con `DEBUG=False` no reporta
   problemas.
 - Pruebas de carga con Locust en `tests/carga/locustfile.py` (instrucciones en su cabecera); usan

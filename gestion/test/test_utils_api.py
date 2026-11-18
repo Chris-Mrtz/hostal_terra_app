@@ -21,7 +21,8 @@ def base_reserva_ocupada(db):
     )
     
     # Creamos un huésped mínimo (ajusta los campos requeridos según tu modelo)
-    huesped = Huesped.objects.create(nombres="Juan", apellidos="Perez", email="juan@test.com")
+    huesped = Huesped.objects.create(nombres="Juan", apellidos="Perez", email="juan@test.com",
+        nacionalidad="Chilena", consentimiento_ley=True)
     
     # Bloqueamos la habitación del 10 de Junio al 15 de Junio
     Reserva.objects.create(
