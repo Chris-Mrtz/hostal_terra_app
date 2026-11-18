@@ -9,8 +9,8 @@ from gestion.utils import superposicion_de_fechas
         # 1. Sin cruce: Rango 1 termina antes de que empiece el Rango 2
         (date(2026, 1, 1), date(2026, 1, 5), date(2026, 1, 6), date(2026, 1, 10), False),
         
-        # 2. Sin cruce: Rango 1 empieza después de que termine el Rango 2
-        (date(2026, 2, 1), date(2026, 2, 5), date(2026, 1, 1), date(2026, 1, 15), True), # Rango 1 contenido
+        # 2. Sin cruce: Rango 1 empieza después de que termina el Rango 2
+        (date(2026, 2, 1), date(2026, 2, 5), date(2026, 1, 1), date(2026, 1, 15), False),
         
         # 3. Cruce parcial: Rango 1 se solapa con el inicio del Rango 2
         (date(2026, 1, 1), date(2026, 1, 5), date(2026, 1, 4), date(2026, 1, 8), True),
@@ -18,8 +18,8 @@ from gestion.utils import superposicion_de_fechas
         # 4. Contención total: Rango 2 está completamente dentro del Rango 1
         (date(2026, 1, 1), date(2026, 1, 10), date(2026, 1, 3), date(2026, 1, 7), True),
         
-        # 5. Bordes exactos: Comparten exactamente un día (el día 5)
-        (date(2026, 1, 1), date(2026, 1, 5), date(2026, 1, 5), date(2026, 1, 10), True),
+        # 5. Bordes exactos: check-out el día 5 y check-in el día 5 no chocan ([inicio, fin))
+        (date(2026, 1, 1), date(2026, 1, 5), date(2026, 1, 5), date(2026, 1, 10), False),
         
         # 6. Rangos idénticos
         (date(2026, 1, 1), date(2026, 1, 5), date(2026, 1, 1), date(2026, 1, 5), True),
