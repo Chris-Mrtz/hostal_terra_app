@@ -10,7 +10,14 @@ Ejecución (servidor local con PostgreSQL, DEBUG=False y gunicorn con varios wor
 
 IMPORTANTE: el límite de la API es 3000 peticiones/hora por usuario (DEFAULT_THROTTLE_RATES). Con
 muchos usuarios simulados aparecerán 429. Súbalo solo durante la prueba (p. ej. "user": "1000000/hour"),
-o la prueba medirá el limitador y no el servidor.
+o la prueba medirá el limitador y no el servidor. `tests/carga/settings_carga.py` ya lo hace (y permite
+HTTP sin TLS); úselo con una base de datos aparte:
+    export DJANGO_SETTINGS_MODULE=settings_carga PYTHONPATH=tests/carga DEBUG=False
+    export DATABASE_URL=postgres://usuario:clave@localhost:5432/hostal_terra_carga
+    gunicorn config.wsgi -w 4 -b 127.0.0.1:8765
+    locust -f tests/carga/locustfile.py --host http://127.0.0.1:8765 --headless -u 150 -r 15 -t 2m \
+        --csv docs/pruebas/locust --html docs/pruebas/locust.html
+Protocolo y resultados: docs/plan_y_resultados_pruebas.md.
 
 Variables de entorno opcionales: LOCUST_PASSWORD, LOCUST_ADMIN_USER, LOCUST_ADMIN_PASSWORD.
 """
