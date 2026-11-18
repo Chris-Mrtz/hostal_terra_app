@@ -6,7 +6,7 @@ Preparación (una vez):
     python manage.py cargar_demo                # habitaciones y huéspedes de ejemplo
 
 Ejecución (servidor local con PostgreSQL, DEBUG=False y gunicorn con varios workers):
-    locust -f locustfield.py --host http://127.0.0.1:8000
+    locust -f tests/carga/locustfile.py --host http://127.0.0.1:8000
 
 IMPORTANTE: el límite de la API es 3000 peticiones/hora por usuario (DEFAULT_THROTTLE_RATES). Con
 muchos usuarios simulados aparecerán 429. Súbalo solo durante la prueba (p. ej. "user": "1000000/hour"),

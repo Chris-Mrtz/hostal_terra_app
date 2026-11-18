@@ -143,7 +143,7 @@ RUT_MIN, RUT_MAX = 1_000_000, 99_999_999  # rango de cuerpos asignados a persona
 def validar_rut(rut: str) -> str:
     """Valida un RUT chileno (formato y módulo 11) y lo devuelve normalizado: '12345678K'.
 
-    Rechaza cualquier carácter fuera de dígitos, puntos, guion y K final (antes se descartaban en silencio),
+    Rechaza cualquier carácter fuera de dígitos, puntos, guion y K final,
     y los cuerpos fuera de [1.000.000, 99.999.999], como '0-0' o '1-9'.
     """
     texto = (rut or "").strip().upper()

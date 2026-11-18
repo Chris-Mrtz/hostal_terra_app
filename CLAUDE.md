@@ -55,9 +55,9 @@ hostal_terra_app/
 └── static/app/               # build de React, VERSIONADO en git
 ```
 
-El repositorio usa git (rama de trabajo `hostalTerra`, principal `main`), sin remoto configurado.
-Los archivos `INFORME_COSTOS_HostalTerra.docx` y `EV3_BACKEND_DIA.docx` de la raíz son
-entregables de la evaluación, no parte de la app.
+El repositorio usa git (rama de trabajo `hostalTerra`, principal `main`), remoto `origin` en GitHub
+(`Chris-Mrtz/hostal_terra_app`). Los entregables de la evaluación (informes, guion, presentación)
+ya no se versionan en el repo.
 
 ## Comandos de desarrollo
 
@@ -86,8 +86,11 @@ python manage.py runserver
   `@demo.hostalterra.cl`, servicios `(demo)`); `--eliminar [--si]` borra solo esos datos y
   `--reiniciar` los recrea. La semilla es fija y las fechas son relativas a hoy.
 - `python manage.py sincronizar_booking` ejecuta la conciliación y los reintentos de sincronización.
-- **No hay suite de tests automatizados todavía** (no existe `gestion/tests`). La verificación es
-  manual; `python manage.py check --deploy` con `DEBUG=False` no reporta problemas.
+- Tests unitarios en `gestion/test/` (`python manage.py test gestion`); la cobertura aún es parcial
+  (RUT, cobros, utilidades de API). `python manage.py check --deploy` con `DEBUG=False` no reporta
+  problemas.
+- Pruebas de carga con Locust en `tests/carga/locustfile.py` (instrucciones en su cabecera); usan
+  `python manage.py crear_usuarios_prueba` para crear los usuarios simulados.
 
 ### Frontend (React + Vite)
 
