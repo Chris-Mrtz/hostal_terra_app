@@ -126,7 +126,7 @@ export default function App({ sesion }) {
 
   return (
     <>
-      <ul className="nav nav-pills mb-3 flex-nowrap overflow-auto pb-1" role="tablist">
+      <ul className="nav nav-pills mb-3 flex-wrap gap-1" role="tablist">
         {menu.map((m) => (
           <li className="nav-item" key={m.id}>
             <button className={`nav-link text-nowrap ${vista === m.id ? "active" : ""}`} role="tab" aria-selected={vista === m.id} onClick={() => setVista(m.id)}>

@@ -1,5 +1,5 @@
 """
-Usuarios SOLO para pruebas de carga (locustfield.py). No usar en producción.
+Usuarios SOLO para pruebas de carga (tests/carga/locustfile.py). No usar en producción.
 
     python manage.py crear_usuarios_prueba            # recep3..recep7 + admin_prueba
     python manage.py crear_usuarios_prueba --eliminar # borra solo esos usuarios

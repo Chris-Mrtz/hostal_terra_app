@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { api } from "./api.js";
 import { Alerta, Cargando, Casilla, Entrada, Modal, Paginacion, Selector, useDebounce, useEnvio, useListado } from "./crud.jsx";
 import { larga } from "./fechas.js";
+import { errorRut, formatearRut } from "./rut.js";
 
 const TIPOS = [["RUT", "RUT"], ["PASAPORTE", "Pasaporte"], ["DNI", "DNI"]];
 const VACIO = { nombres: "", apellidos: "", tipo_documento: "RUT", numero_documento: "", fec_vencimiento_doc: "", nacionalidad: "Chilena", email: "", telefono: "", consentimiento_ley: false };
@@ -89,10 +90,16 @@ function FormularioHuesped({ huesped, onCerrar, onGuardado }) {
   } : VACIO);
   const { enviando, error, ejecutar } = useEnvio();
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
-  const campo = (k) => error?.campos?.[k]?.join(" ");
+  const [docTocado, setDocTocado] = useState(false);
+  const errorDoc = f.tipo_documento === "RUT" && f.numero_documento.trim() ? errorRut(f.numero_documento) : "";
+  const campo = (k) => (k === "numero_documento" && docTocado && errorDoc) || error?.campos?.[k]?.join(" ");
+  // En RUT el número se formatea al escribir (12.345.678-5); al cambiar el tipo se vuelve a normalizar.
+  const cambiarDoc = (v) => set("numero_documento")(f.tipo_documento === "RUT" ? formatearRut(v) : v);
+  const cambiarTipo = (t) => setF((x) => ({ ...x, tipo_documento: t, numero_documento: t === "RUT" ? formatearRut(x.numero_documento) : x.numero_documento }));
 
   async function enviar(e) {
     e.preventDefault();
+    if (errorDoc) { setDocTocado(true); return; }
     await ejecutar(async () => {
       const cuerpo = {
         nombres: f.nombres, apellidos: f.apellidos, tipo_documento: f.tipo_documento, nacionalidad: f.nacionalidad, email: f.email,
@@ -113,10 +120,11 @@ function FormularioHuesped({ huesped, onCerrar, onGuardado }) {
       <div className="row">
         <div className="col-md-6"><Entrada id="hu-nom" etiqueta="Nombres" valor={f.nombres} onCambio={set("nombres")} error={campo("nombres")} maxLength={100} required autoFocus /></div>
         <div className="col-md-6"><Entrada id="hu-ape" etiqueta="Apellidos" valor={f.apellidos} onCambio={set("apellidos")} error={campo("apellidos")} maxLength={100} required /></div>
-        <div className="col-md-4"><Selector id="hu-tipo" etiqueta="Tipo de documento" valor={f.tipo_documento} onCambio={set("tipo_documento")} opciones={TIPOS} error={campo("tipo_documento")} /></div>
+        <div className="col-md-4"><Selector id="hu-tipo" etiqueta="Tipo de documento" valor={f.tipo_documento} onCambio={cambiarTipo} opciones={TIPOS} error={campo("tipo_documento")} /></div>
         <div className="col-md-4">
-          <Entrada id="hu-doc" etiqueta="N° de documento" valor={f.numero_documento} onCambio={set("numero_documento")} error={campo("numero_documento")}
-                   autoComplete="off" maxLength={30}
+          <Entrada id="hu-doc" etiqueta="N° de documento" valor={f.numero_documento} onCambio={cambiarDoc} error={campo("numero_documento")}
+                   autoComplete="off" maxLength={30} onBlur={() => setDocTocado(true)}
+                   placeholder={f.tipo_documento === "RUT" ? "12.345.678-5" : ""}
                    ayuda={edicion && huesped.documento_enmascarado ? `Actual: ${huesped.documento_enmascarado}. Déjelo vacío para no cambiarlo.` : "Se guarda cifrado; es opcional hasta el check-in."} />
         </div>
         <div className="col-md-4"><Entrada id="hu-venc" etiqueta="Vencimiento del documento" tipo="date" valor={f.fec_vencimiento_doc} onCambio={set("fec_vencimiento_doc")} error={campo("fec_vencimiento_doc")} /></div>

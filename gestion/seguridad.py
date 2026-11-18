@@ -134,18 +134,31 @@ def hash_documento(tipo: str, numero_normalizado: str) -> str:
     return hmac.new(subclave, f"{tipo}:{numero_normalizado}".encode(), hashlib.sha256).hexdigest()
 
 
+# Formatos aceptados: 12.345.678-5, 12345678-5 y 123456785 (guion opcional, puntos solo como separador de miles).
+_RUT_CON_PUNTOS = re.compile(r"\d{1,2}(\.\d{3})+-?[\dK]")
+_RUT_SIMPLE = re.compile(r"\d+-?[\dK]")
+RUT_MIN, RUT_MAX = 1_000_000, 99_999_999  # rango de cuerpos asignados a personas y empresas
+
+
 def validar_rut(rut: str) -> str:
-    """Valida RUT chileno (módulo 11) y lo devuelve normalizado: '12345678K'."""
-    limpio = re.sub(r"[^0-9kK]", "", rut or "").upper()
-    if len(limpio) < 2 or not limpio[:-1].isdigit():
-        raise ValidationError("RUT inválido.")
+    """Valida un RUT chileno (formato y módulo 11) y lo devuelve normalizado: '12345678K'.
+
+    Rechaza cualquier carácter fuera de dígitos, puntos, guion y K final,
+    y los cuerpos fuera de [1.000.000, 99.999.999], como '0-0' o '1-9'.
+    """
+    texto = (rut or "").strip().upper()
+    if not (_RUT_CON_PUNTOS.fullmatch(texto) or _RUT_SIMPLE.fullmatch(texto)):
+        raise ValidationError("RUT inválido: use el formato 12.345.678-5 o 12345678-5.")
+    limpio = re.sub(r"[.\-]", "", texto)
     cuerpo, dv = limpio[:-1], limpio[-1]
+    if not RUT_MIN <= int(cuerpo) <= RUT_MAX:
+        raise ValidationError("RUT inválido: el número está fuera del rango permitido.")
     suma = sum(int(d) * f for d, f in zip(reversed(cuerpo), cycle(range(2, 8))))
     resto = 11 - (suma % 11)
     esperado = "K" if resto == 10 else "0" if resto == 11 else str(resto)
     if dv != esperado:
         raise ValidationError("RUT inválido: el dígito verificador no coincide.")
-    return limpio
+    return f"{int(cuerpo)}{dv}"
 
 
 def normalizar_documento(tipo: str, numero: str) -> str:
