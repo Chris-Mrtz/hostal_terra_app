@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { api, ErrorApi } from "./api.js";
 import { Alerta, Cargando, Casilla, Entrada, Modal, Paginacion, Selector, SelectorHuesped, useDebounce, useEnvio, useListado } from "./crud.jsx";
 import { clp, larga, noches } from "./fechas.js";
+import { DialogoCheckin, DialogoCheckout } from "./Recepcion.jsx";
 
 const ESTADOS = [["", "Todos los estados"], ["PENDIENTE", "Pendiente"], ["CONFIRMADA", "Confirmada"], ["CHECKIN", "Check-in"], ["CHECKOUT", "Check-out"], ["CANCELADA", "Cancelada"]];
 const CANALES = [["DIRECTA", "Directa"], ["WEB", "Pre-registro web"], ["BOOKING", "Booking.com"]];
@@ -18,6 +19,8 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
   const [pagina, setPagina] = useState(1);
   const [editando, setEditando] = useState(null); // null | "nueva" | reserva
   const [mensaje, setMensaje] = useState(null);
+  const [checkin, setCheckin] = useState(null);
+  const [checkout, setCheckout] = useState(null);
   const q = useDebounce(busqueda);
   useEffect(() => setPagina(1), [q, estado]);
   const { results, count, cargando, error, recargar } = useListado("/api/reservas/", {
@@ -85,6 +88,8 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
                     {onVerCuenta && <button className="btn btn-outline-secondary" onClick={() => onVerCuenta(r.id)} aria-label={`Cuenta de la reserva ${r.codigo_reserva}`}>Cuenta</button>}
                     {EDITABLES.includes(r.estado_reserva) && <button className="btn btn-outline-primary" onClick={() => setEditando(r)} aria-label={`Editar reserva ${r.codigo_reserva}`}>Editar</button>}
                     {r.estado_reserva === "PENDIENTE" && <button className="btn btn-outline-success" onClick={() => confirmar(r)} aria-label={`Confirmar reserva ${r.codigo_reserva}`}>Confirmar</button>}
+                    {["PENDIENTE", "CONFIRMADA"].includes(r.estado_reserva) && <button className="btn btn-outline-success" onClick={() => setCheckin(r)} aria-label={`Check-in de la reserva ${r.codigo_reserva}`}>Check-in</button>}
+                    {r.estado_reserva === "CHECKIN" && <button className="btn btn-outline-primary" onClick={() => setCheckout(r)} aria-label={`Check-out de la reserva ${r.codigo_reserva}`}>Check-out</button>}
                     {["PENDIENTE", "CONFIRMADA"].includes(r.estado_reserva) && <button className="btn btn-outline-warning" onClick={() => cancelar(r)} aria-label={`Cancelar reserva ${r.codigo_reserva}`}>Cancelar</button>}
                     {esAdmin && r.estado_reserva === "CANCELADA" && <button className="btn btn-outline-danger" onClick={() => eliminar(r)} aria-label={`Eliminar reserva ${r.codigo_reserva}`}>Eliminar</button>}
                   </div>
@@ -98,6 +103,11 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
       {cargando && <Cargando />}
       <Paginacion pagina={pagina} total={count} onCambiar={setPagina} />
       {!esAdmin && <p className="small text-secondary mt-2 mb-0">Solo la administradora puede eliminar reservas (únicamente las canceladas).</p>}
+
+      {checkin && <DialogoCheckin reserva={checkin} onCerrar={() => setCheckin(null)}
+        onListo={(texto) => { setCheckin(null); setMensaje({ tipo: "success", texto }); recargar(); onCambio?.(); }} />}
+      {checkout && <DialogoCheckout reserva={checkout} onCerrar={() => setCheckout(null)} onVerCuenta={onVerCuenta}
+        onListo={(texto) => { setCheckout(null); setMensaje({ tipo: "success", texto }); recargar(); onCambio?.(); }} />}
 
       {editando && (
         <FormularioReservaCrud reserva={editando === "nueva" ? null : editando} onCerrar={() => setEditando(null)}

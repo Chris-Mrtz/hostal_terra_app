@@ -5,6 +5,8 @@ import Caja from "./Caja.jsx";
 import { Alerta } from "./crud.jsx";
 import PanelCuenta from "./PanelCuenta.jsx";
 import PanelDisponibilidad from "./PanelDisponibilidad.jsx";
+import PanelDia from "./Recepcion.jsx";
+import Auditoria from "./Auditoria.jsx";
 import FormularioReserva from "./FormularioReserva.jsx";
 import Reportes from "./Reportes.jsx";
 import Reservas from "./Reservas.jsx";
@@ -23,11 +25,10 @@ const MENU = [
   { id: "huespedes", texto: "Huéspedes", listo: true },
   { id: "habitaciones", texto: "Habitaciones", listo: true },
   { id: "caja", texto: "Caja", listo: true },
-  { id: "panel", texto: "Panel del día" },
-  { id: "pos", texto: "Punto de venta" },
+  { id: "panel", texto: "Panel del día", listo: true },
   { id: "reportes", texto: "Reportes", admin: true, listo: true },
   { id: "usuarios", texto: "Usuarios", admin: true, listo: true },
-  { id: "auditoria", texto: "Auditoría", admin: true },
+  { id: "auditoria", texto: "Auditoría", admin: true, listo: true },
 ];
 
 function useCalendarioYDisponibilidad(inicio, seleccion, huespedes) {
@@ -143,6 +144,10 @@ export default function App({ sesion }) {
 
       {vista === "reportes" && sesion.es_admin ? (
         <Reportes />
+      ) : vista === "panel" ? (
+        <PanelDia onVerCuenta={setCuentaId} onCambio={refrescar} />
+      ) : vista === "auditoria" && sesion.es_admin ? (
+        <Auditoria />
       ) : vista === "caja" ? (
         <Caja esAdmin={sesion.es_admin} />
       ) : vista === "reservas" ? (
@@ -154,7 +159,7 @@ export default function App({ sesion }) {
       ) : vista === "usuarios" && sesion.es_admin ? (
         <Usuarios usuarioActual={sesion.usuario} onCambio={() => setTickPend((n) => n + 1)} />
       ) : vista !== "calendario" ? (
-        <div className="alert alert-info">Esta pantalla se construye en la entrega 3C del PASO 3.</div>
+        <div className="alert alert-info">Elija una opción del menú.</div>
       ) : (
         <>
           {errCal && <div className="alert alert-danger" role="alert">No se pudo cargar el calendario: {errCal}</div>}

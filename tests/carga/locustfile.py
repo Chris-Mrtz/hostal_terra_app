@@ -188,3 +188,31 @@ class Administradora(SesionMixin, HttpUser):
     @task(1)
     def auditoria(self):
         self.client.get("/api/auditoria/")
+
+
+class CompetidorStock(SesionMixin, HttpUser):
+    """
+    Muchas recepcionistas venden a la vez el mismo producto con stock limitado (CU-05).
+    Esperado: se confirman exactamente tantas ventas como unidades había y el stock nunca queda negativo
+    (bloqueo select_for_update sobre la fila del servicio). Solo corre si se indica el servicio:
+        LOCUST_SERVICIO_ID=<id> locust -f tests/carga/locustfile.py CompetidorStock ...
+    """
+
+    SERVICIO = os.environ.get("LOCUST_SERVICIO_ID")
+    weight = 1 if SERVICIO else 0  # sin LOCUST_SERVICIO_ID no participa en la mezcla normal
+    wait_time = between(0.1, 0.5)
+
+    def on_start(self):
+        if not self.SERVICIO:
+            raise StopUser()
+        self.iniciar_sesion(*random.choice(RECEPCIONISTAS))
+
+    @task
+    def vender_la_ultima_unidad(self):
+        with self.client.post("/api/consumos/", name="/api/consumos/ [POST competencia stock]", headers=self.h,
+                              catch_response=True, json={"servicio": int(self.SERVICIO), "cantidad": 1,
+                                                         "tipo_operacion": "VENTA"}) as r:
+            if r.status_code in (201, 400):  # 400 = "Stock insuficiente": rechazo correcto
+                r.success()
+            else:
+                r.failure(f"HTTP {r.status_code}")

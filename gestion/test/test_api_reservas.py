@@ -121,6 +121,55 @@ class FlujoReservaApiTests(BaseApi):
                 self.assertEqual(c.get(f"/api/disponibilidad/?{q}&huespedes=1").status_code, 400)
 
 
+class RecepcionApiTests(BaseApi):
+    """Flujo que usa la pantalla Panel del día: escaneo (multipart), check-in con firma PNG y check-out."""
+
+    def test_panel_escaneo_checkin_y_checkout(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from .test_reservas import png
+
+        self.huesped.asignar_documento("12.345.678-5", "RUT")
+        self.huesped.registrar_consentimiento()
+        self.huesped.save()
+        hoy = date.today()
+        r = Reserva.objects.create(huesped=self.huesped, habitacion=self.hab, fecha_inicio=hoy,
+                                   fecha_fin=hoy + timedelta(days=2), cantidad_huespedes=1)
+        c = self.cliente(self.recep)
+
+        panel = c.get("/api/panel-dia/").json()
+        self.assertEqual([x["id"] for x in panel["llegadas"]], [r.pk])
+        self.assertIn("escaneo del documento de identidad", c.get(f"/api/reservas/{r.pk}/").json()["requisitos_checkin"])
+
+        # Sin firma el check-in se rechaza.
+        self.assertEqual(c.post(f"/api/reservas/{r.pk}/checkin/", {}, format="multipart").status_code, 400)
+
+        subida = c.post("/api/documentos/", {"huesped": self.huesped.pk, "reserva": r.pk, "tipo": "DOCUMENTO_IDENTIDAD",
+                                             "archivo": SimpleUploadedFile("doc.png", png(), "image/png")}, format="multipart")
+        self.assertEqual(subida.status_code, 201, subida.content)
+        self.assertEqual(c.get(f"/api/reservas/{r.pk}/").json()["requisitos_checkin"], ["firma"])
+
+        ck = c.post(f"/api/reservas/{r.pk}/checkin/", {"firma": SimpleUploadedFile("firma.png", png(), "image/png")},
+                    format="multipart")
+        self.assertEqual(ck.status_code, 200, ck.content)
+        self.assertEqual(ck.json()["estado_reserva"], "CHECKIN")
+        self.assertEqual([x["id"] for x in c.get("/api/panel-dia/").json()["alojados"]], [r.pk])
+
+        co = c.post(f"/api/reservas/{r.pk}/checkout/")
+        self.assertEqual((co.status_code, co.json()["estado_reserva"]), (200, "CHECKOUT"))
+        acciones = set(BitacoraAuditoria.objects.values_list("accion_realizada", flat=True))
+        self.assertTrue({"CARGAR_DOCUMENTO", "CHECKIN", "CHECKOUT"} <= acciones)
+
+    def test_firma_que_no_es_imagen_se_rechaza(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        r = self.reserva()
+        falsa = SimpleUploadedFile("firma.png", b"MZ ejecutable", "image/png")
+        resp = self.cliente(self.recep).post(f"/api/reservas/{r.pk}/checkin/", {"firma": falsa}, format="multipart")
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("Formato no permitido", resp.content.decode())  # rechazada por contenido, no por requisitos
+
+
 @override_settings(BOOKING_WEBHOOK_SECRET=SECRETO)
 class WebhookBookingTests(BaseApi):
     URL = "/api/booking/webhook/"

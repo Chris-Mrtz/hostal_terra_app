@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Versión del documento | 1.0 |
+| Versión del documento | 1.1 (agrega la ejecución 2, sección 7.5) |
 | Fecha de ejecución | 18-11-2026 |
-| Rama / commit base | `hostalTerra` sobre `88dd453` |
+| Rama / commit base | Ejecución 1: `88dd453` · Ejecución 2: `f4d3d48` |
 | Responsable | Equipo Hostal Terra |
 | Requisitos de referencia | `diseño_de_la_solucion.md` (CU-01 a CU-06, RF, RNF-SEG) |
 
@@ -17,8 +17,9 @@ de cada caso, las discrepancias encontradas y las recomendaciones de mejora.
 **Dentro del alcance:** modelos y reglas de negocio, servicios, API REST, permisos por rol, webhook
 de Booking.com, portal del huésped, cobros y caja, seguridad y carga concurrente.
 
-**Fuera del alcance:** interfaz de React (se verifica manualmente) y Punto de venta (CU-05 sin
-pantalla por decisión del proyecto; su lógica de stock sí tiene pruebas de modelo parciales, ver D-12).
+**Fuera del alcance:** la interfaz de React (se verifica manualmente; sus llamadas a la API sí
+están probadas, ver 6.7) y la pantalla del Punto de venta (CU-05), que no se construyó por decisión
+del proyecto. Su lógica de stock sí se prueba por modelo, API y concurrencia (6.8).
 
 ## 2. Tipos de prueba
 
@@ -59,10 +60,13 @@ pantalla por decisión del proyecto; su lógica de stock sí tiene pruebas de mo
    2. `migrate`, `createcachetable`, `collectstatic`, `cargar_demo`, `crear_usuarios_prueba` y crear
       `recep1`/`recep2` con la misma clave.
    3. Levantar `gunicorn config.wsgi -w 4`.
-   4. Ejecutar Locust en dos escenarios: **carga** (50 usuarios, 5/s, 2 min) y **estrés** (150
-      usuarios, 15/s, 2 min, `LOCUST_OFFSET_DIAS=10` para usar otra ventana de fechas).
-   5. Verificar la integridad en la BD: ninguna reserva activa debe solapar a otra en la misma habitación.
-   Criterio de aceptación: 0 % de errores HTTP, p95 global < 1 s y 0 solapamientos.
+   4. Ejecutar Locust en tres escenarios: **carga** (50 usuarios, 5/s, 2 min), **estrés** (150
+      usuarios, 15/s, 2 min, `LOCUST_OFFSET_DIAS=10` para usar otra ventana de fechas) y
+      **competencia por stock** (crear un servicio con stock 50 y correr
+      `LOCUST_SERVICIO_ID=<id> locust ... CompetidorStock -u 60 -r 20 -t 40s`).
+   5. Verificar la integridad en la BD: ninguna reserva activa debe solapar a otra en la misma
+      habitación, y las ventas confirmadas del servicio deben ser exactamente su stock inicial, con stock final 0.
+   Criterio de aceptación: 0 % de errores HTTP, p95 global < 1 s, 0 solapamientos y 0 sobreventas.
 6. Registrar los resultados en este documento (secciones 6 y 7) y las discrepancias en la sección 8.
 
 ## 5. Matriz de trazabilidad: casos de uso → pruebas
@@ -70,16 +74,17 @@ pantalla por decisión del proyecto; su lógica de stock sí tiene pruebas de mo
 | Caso de uso / requisito | Archivo(s) de prueba | N° tests |
 |---|---|---|
 | **CU-01** Gestionar reservas y disponibilidad | `test_reservas.py` (MaquinaEstados, Overbooking, Capacidad), `test_api_reservas.py` (FlujoReservaApi), `test_utils.py`, `test_utils_api.py` | 17 + 14 casos parametrizados |
-| **CU-02** Sincronizar con Booking.com | `test_reservas.py` (ObserverBooking), `test_api_reservas.py` (WebhookBooking) | 9 |
-| **CU-03** Check-in / check-out | `test_reservas.py` (CheckinCheckout) | 5 |
+| **CU-02** Sincronizar con Booking.com | `test_reservas.py` (ObserverBooking), `test_api_reservas.py` (WebhookBooking), `test_comandos.py` (SincronizarBooking) | 12 |
+| **CU-03** Check-in / check-out | `test_reservas.py` (CheckinCheckout), `test_api_reservas.py` (RecepcionApi) | 7 |
 | **CU-04** Cobro y comprobante | `test_cobros.py`, `test_api_cobros.py` | 65 |
-| **CU-05** Servicios secundarios (stock) | `test_cobros.py` (consumos en la cuenta) | parcial (D-12) |
+| **CU-05** Servicios secundarios (stock) | `test_servicios.py`, `test_cobros.py` (consumos en la cuenta), Locust `CompetidorStock` | 10 + 1 escenario |
 | **CU-06** Trazabilidad inmutable | `test_seguridad.py` (Inmutable), `test_api_reservas.py` (auditoría en el flujo) | 2 |
 | RNF-SEG Cifrado, blind index, archivos, HMAC, IP, CSV | `test_seguridad.py` | 13 |
 | RNF-SEG Autenticación y RBAC | `test_seguridad.py` (BloqueoLogin), `test_api_reservas.py` (Permisos) | 7 |
 | Portal del huésped (enlace firmado) | `test_api_reservas.py` (PortalHuesped) | 2 |
 | Validación de RUT (módulo 11) | `test_rut.py` | 7 |
-| Rendimiento y concurrencia (RNF-04) | `tests/carga/locustfile.py` | 2 escenarios |
+| Comandos de gestión (`cargar_demo`, `crear_usuarios_prueba`) | `test_comandos.py` | 2 |
+| Rendimiento y concurrencia (RNF-04) | `tests/carga/locustfile.py` | 3 escenarios |
 
 ## 6. Casos de prueba y resultados
 
@@ -167,6 +172,38 @@ consumos, retorno de la pasarela, permisos y ausencia de N+1 en la cuenta). Todo
 
 7 casos (formatos válidos, dígito verificador incorrecto, caracteres extraños y rango del cuerpo). Todos ✅.
 
+### 6.7 Recepción por API (pantalla Panel del día) — `test_api_reservas.py`
+
+| ID | Escenario | Tipo | Resultado esperado | Obtenido |
+|---|---|---|---|---|
+| CP-CHK-06 | Secuencia de la pantalla: panel → requisitos → check-in sin firma → subir escaneo (multipart) → check-in con firma PNG → panel → check-out | N/X | La llegada aparece en el panel; falta el escaneo; sin firma 400; escaneo 201; solo falta «firma»; check-in 200 y el huésped figura como alojado; check-out 200; bitácora con `CARGAR_DOCUMENTO`, `CHECKIN` y `CHECKOUT` | ✅ |
+| CP-CHK-07 | Firma que no es una imagen (ejecutable con extensión `.png`) | X | 400 «Formato no permitido» (rechazada por contenido) | ✅ |
+
+### 6.8 Servicios secundarios y stock (CU-05) — `test_servicios.py`
+
+| ID | Escenario | Tipo | Resultado esperado | Obtenido |
+|---|---|---|---|---|
+| CP-SRV-01 | Consumo pendiente y luego confirmado | N | El pendiente no descuenta; al confirmar descuenta y calcula el subtotal en el servidor | ✅ |
+| CP-SRV-02 | Volver a guardar un consumo ya confirmado | B | No descuenta dos veces | ✅ |
+| CP-SRV-03 | Vender exactamente el stock disponible y luego 1 más | B | Stock en 0; el segundo intento da «Stock insuficiente» y no altera el stock | ✅ |
+| CP-SRV-04 | Devolver un arriendo | N | Repone el stock y registra la fecha de devolución | ✅ |
+| CP-SRV-05 | Devolver una venta | X | `ValidationError` | ✅ |
+| CP-SRV-06 | Rechazar y luego intentar confirmar | X | Stock intacto; «Transición inválida» | ✅ |
+| CP-SRV-07 | Cambiar la cantidad de un consumo confirmado | X | «no puede modificarse» | ✅ |
+| CP-SRV-08 | Confirmar una solicitud del huésped sin indicar venta o arriendo | X | Error; con `ARRIENDO` se confirma y descuenta | ✅ |
+| CP-SRV-09 | Consumo de un servicio inactivo o en una reserva cancelada | X | «inactivo» / «ya no admite consumos» | ✅ |
+| CP-SRV-10 | Recepcionista edita el catálogo | X/N | Lectura 200, edición 403; administradora 200 | ✅ |
+
+### 6.9 Comandos de gestión — `test_comandos.py`
+
+| ID | Escenario | Tipo | Resultado esperado | Obtenido |
+|---|---|---|---|---|
+| CP-CMD-01 | Booking.com caído (`BOOKING_API_MOCK_FORZAR_ERROR`) al crear y luego `sincronizar_booking` con el servicio restablecido | N | Queda 1 log de ERROR; el reintento da «1 reintentadas, 1 exitosas»; la siguiente ejecución ya no tiene pendientes | ✅ |
+| CP-CMD-02 | Booking.com caído durante más de 8 reintentos | B | La reserva queda «agotada» para revisión manual | ✅ |
+| CP-CMD-03 | Conciliación con un aviso pendiente repetido | B | 2 avisos procesados sin error, 1 sola reserva; la cola queda vacía | ✅ |
+| CP-CMD-04 | `cargar_demo` dos veces y `--eliminar --si` | B | Carga una vez («No se cargó nada» la segunda); el borrado quita solo los datos de demostración | ✅ |
+| CP-CMD-05 | `crear_usuarios_prueba` y `--eliminar` | N | Crea `recep3`–`recep7` y `admin_prueba` (ADMIN); el borrado no toca a los usuarios reales | ✅ |
+
 ## 7. Resultados de la ejecución (18-11-2026)
 
 ### 7.1 Suites automatizadas
@@ -221,6 +258,37 @@ Reportes completos: `docs/pruebas/locust_50_usuarios.html|csv` y `docs/pruebas/l
 Se cumplen todos los criterios de aceptación del protocolo: 0 fallos en ambas suites, 0 % de
 errores HTTP, p95 global < 1 s incluso con 150 usuarios, y 0 solapamientos.
 
+### 7.5 Ejecución 2 (18-11-2026, tras construir el Panel del día y la Auditoría)
+
+Se agregaron 17 tests (`test_servicios.py`, `test_comandos.py` y `RecepcionApiTests`) y un tercer
+escenario de Locust. Se repitió el protocolo completo de la sección 4.
+
+| Métrica | Ejecución 1 | Ejecución 2 | Variación |
+|---|---|---|---|
+| Tests `manage.py test` | 126 | 143 | +17 |
+| Tests `pytest` | 140 | 157 | +17 |
+| Fallos / errores | 0 / 0 | 0 / 0 | = |
+| Cobertura global | 73 % | **83 %** | +10 pp |
+| `models/servicios.py` | 50 % | 90 % | +40 pp |
+| `services.py` | 68 % | 80 % | +12 pp |
+| `patterns.py` | 84 % | 93 % | +9 pp |
+| `sincronizar_booking` / `crear_usuarios_prueba` / `cargar_demo` | 0 % / 0 % / 0 % | 100 % / 100 % / 95 % | — |
+| `models/tributario.py` | 60 % | 60 % | = (sin tests nuevos, R-02) |
+
+**Escenario 3 — competencia por el stock** (`CompetidorStock`, PostgreSQL, gunicorn con 4 workers):
+60 recepcionistas venden a la vez el mismo producto, con **stock inicial de 50 unidades**, durante 40 s.
+
+| Peticiones | Errores HTTP | Mediana | p95 | p99 | Ventas confirmadas | Stock final | Consumos guardados |
+|---|---|---|---|---|---|---|---|
+| 6 158 | 0 (0 %) | 49 ms | 87 ms | 920 ms | **50** | **0** | 50 |
+
+Se concretaron exactamente tantas ventas como unidades había. El stock nunca quedó negativo y los
+6 108 intentos rechazados (400 «Stock insuficiente») no dejaron registros. El bloqueo
+`select_for_update` sobre la fila del servicio funciona bajo concurrencia real. Reporte:
+`docs/pruebas/locust_stock_60_usuarios.html|csv`.
+
+**Veredicto de la ejecución 2:** cumple todos los criterios de aceptación.
+
 ## 8. Discrepancias entre lo esperado y lo obtenido
 
 | ID | Discrepancia | Causa | Impacto | Estado |
@@ -236,8 +304,10 @@ errores HTTP, p95 global < 1 s incluso con 150 usuarios, y 0 solapamientos.
 | D-09 | `POST /login/` es el endpoint más lento (p95 1,7 s con 150 usuarios) | Argon2id es costoso **a propósito** contra fuerza bruta; 150 logins simultáneos compiten por CPU | Bajo: ocurre una vez por jornada (sesión de 8 h) | Aceptado por diseño |
 | D-10 | `/api/reportes/` sube de p50 130 ms a p95 890 ms bajo estrés | Agregaciones sobre todo el período en cada petición, sin caché | Bajo: solo la administradora lo usa | Abierto (R-04) |
 | D-11 | Las pruebas unitarias no pueden demostrar el anti-overbooking concurrente | SQLite ignora `select_for_update()`; el bloqueo solo actúa en PostgreSQL | Medio: el riesgo más grave del negocio | **Cubierto** con la prueba de competencia de Locust sobre PostgreSQL (sección 7.3) |
-| D-12 | El stock de servicios secundarios (CU-05) tiene 50 % de cobertura | El POS no tiene pantalla y sus casos (descuento atómico, devolución, stock insuficiente) no se probaron de forma aislada | Medio | Abierto (R-01) |
-| D-13 | Comandos `cargar_demo` y `sincronizar_booking` con 0 % de cobertura; `tributario.py` 60 % | Sin pruebas propias | Bajo/Medio | Abierto (R-02) |
+| D-12 | El stock de servicios secundarios (CU-05) tiene 50 % de cobertura | El POS no tiene pantalla y sus casos (descuento atómico, devolución, stock insuficiente) no se probaron de forma aislada | Medio | **Corregido** en la ejecución 2: 90 % y prueba de concurrencia (7.5) |
+| D-13 | Comandos `cargar_demo` y `sincronizar_booking` con 0 % de cobertura; `tributario.py` 60 % | Sin pruebas propias | Bajo/Medio | **Parcial**: los comandos ya están cubiertos (95–100 %); `tributario.py` sigue en 60 % (R-02) |
+| D-14 | Se esperaba que el check-out dejara la habitación «por limpiar», pero queda con el estado de limpieza que tenía | `realizar_checkout()` solo cambia la reserva y la retención; no toca `Habitacion.estado_limpieza` | Bajo: la recepcionista debe marcarla a mano en Habitaciones; el Panel del día no la muestra como pendiente | Abierto (R-10). Encontrado al construir la pantalla de check-out |
+| D-15 | Las pantallas nuevas (Panel del día, check-in/out y Auditoría) no se probaron en un navegador | No hay pruebas end-to-end de la SPA; se verificaron con la compilación y con tests de API de la misma secuencia de llamadas (CP-CHK-06) | Medio: un error solo visual o de interacción (por ejemplo, el lienzo de firma en una tablet) no se detectaría | Abierto (R-08); revisión manual pendiente |
 
 ## 9. Análisis
 
@@ -251,16 +321,18 @@ errores HTTP, p95 global < 1 s incluso con 150 usuarios, y 0 solapamientos.
 - **Rendimiento holgado para un hostal.** Con 150 usuarios simultáneos (decenas de veces la
   operación real de recepción) no hubo errores y el p95 se mantuvo bajo 1 s. Los dos puntos lentos
   (login y reportes) se explican por decisiones conocidas.
-- **Deuda principal.** Hay dos estilos de test (D-05), los servicios secundarios y los comandos de
-  gestión no tienen cobertura suficiente (D-12, D-13), y el entorno local difiere de producción en
-  la versión de Python (D-08).
+- **Concurrencia demostrada en los dos recursos escasos.** Habitaciones (ejecución 1) y stock
+  (ejecución 2) resistieron miles de intentos simultáneos sin sobreventa.
+- **Deuda principal.** Hay dos estilos de test (D-05), el módulo tributario tiene 60 % de cobertura
+  (D-13), falta la prueba de las pantallas en un navegador (D-15), el check-out no marca la habitación
+  para limpieza (D-14) y el entorno local difiere de producción en la versión de Python (D-08).
 
 ## 10. Recomendaciones de mejora continua
 
 | ID | Recomendación | Prioridad | Discrepancia |
 |---|---|---|---|
-| R-01 | Pruebas de `ConsumoServicio`: descuento atómico, stock insuficiente, devolución y prohibición de editar un consumo confirmado; repetir la competencia de Locust sobre el stock | Alta | D-12 |
-| R-02 | Pruebas de `sincronizar_booking` (conciliación y reintentos con `BOOKING_API_MOCK_FORZAR_ERROR=True`) y del módulo tributario | Media | D-13 |
+| R-01 | ~~Pruebas de `ConsumoServicio` y competencia de Locust sobre el stock~~ **Hecho** en la ejecución 2 | Alta | D-12 |
+| R-02 | Pruebas del módulo tributario (exención de IVA, transiciones del documento, montos inmutables tras la emisión). *Los comandos ya se cubrieron en la ejecución 2.* | Media | D-13 |
 | R-03 | Unificar el estilo: migrar `test_utils*.py` a `TestCase` o adoptar pytest para toda la suite, y usar un solo comando en CI | Media | D-05 |
 | R-04 | Cachear el reporte por período (caché en BD ya configurada, invalidar al registrar pagos) o precalcular los meses cerrados | Baja | D-10 |
 | R-05 | Recrear el venv con Python 3.12 (`python3.12 -m venv .venv`) para igualar producción | Media | D-08 |
@@ -268,3 +340,4 @@ errores HTTP, p95 global < 1 s incluso con 150 usuarios, y 0 solapamientos.
 | R-07 | Medir el login bajo carga con distintos parámetros de Argon2 y documentar el equilibrio entre seguridad y latencia | Baja | D-09 |
 | R-08 | Agregar pruebas end-to-end de la SPA (por ejemplo, Playwright) para el flujo de reserva, check-in y cobro | Media | — |
 | R-09 | Repetir este protocolo antes de cada entrega y anexar una nueva sección 7 con la fecha, para comparar la tendencia de tiempos y de cobertura | Alta | — |
+| R-10 | Al registrar el check-out, marcar la habitación como `SUCIA` dentro de la misma transacción, para que aparezca en «Habitaciones por preparar» del Panel del día | Media | D-14 |
