@@ -49,7 +49,7 @@ hostal_terra_app/
 │   ├── seguridad.py          # cifrado, blind index, RUT, IP del cliente
 │   ├── forms.py, signals.py, admin.py, apps.py
 │   ├── management/commands/  # cargar_demo, sincronizar_booking
-│   └── migrations/           # 0001 a 0003
+│   └── migrations/           # 0001 a 0004 (0004 = merge)
 ├── templates/                # base.html, registration/, gestion/ (spa.html, portal.html)
 ├── frontend/                 # SPA React + Vite (código fuente)
 └── static/app/               # build de React, VERSIONADO en git
@@ -86,12 +86,13 @@ python manage.py runserver
   `@demo.hostalterra.cl`, servicios `(demo)`); `--eliminar [--si]` borra solo esos datos y
   `--reiniciar` los recrea. La semilla es fija y las fechas son relativas a hoy.
 - `python manage.py sincronizar_booking` ejecuta la conciliación y los reintentos de sincronización.
-- Tests unitarios en `gestion/test/` (`python manage.py test gestion`, o `pip install -r requirements-dev.txt && pytest`, que también
-  corre los tests escritos con pytest); la cobertura aún es parcial
-  (RUT, cobros, utilidades de API). `python manage.py check --deploy` con `DEBUG=False` no reporta
-  problemas.
-- Pruebas de carga con Locust en `tests/carga/locustfile.py` (instrucciones en su cabecera); usan
-  `python manage.py crear_usuarios_prueba` para crear los usuarios simulados.
+- Tests en `gestion/test/` (`python manage.py test gestion`, o `pip install -r requirements-dev.txt && pytest`,
+  que también corre los dos archivos escritos con pytest). Plan de pruebas, matriz CU→tests, resultados,
+  discrepancias y recomendaciones en `docs/plan_y_resultados_pruebas.md`; actualízalo al agregar tests.
+  `python manage.py check --deploy` con `DEBUG=False` no reporta problemas.
+- Pruebas de carga con Locust en `tests/carga/locustfile.py` (protocolo en su cabecera, configuración en
+  `tests/carga/settings_carga.py`, usar una BD PostgreSQL aparte); usan `python manage.py crear_usuarios_prueba`.
+  Los reportes quedan en `docs/pruebas/`.
 
 ### Frontend (React + Vite)
 
