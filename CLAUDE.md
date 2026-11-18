@@ -35,6 +35,8 @@ hostal_terra_app/
 ├── requirements.txt
 ├── runtime.txt / .python-version   # Python 3.12
 ├── .env.example
+├── README.md                 # instalación paso a paso (para personas)
+├── docs/                     # plan y resultados de pruebas, reportes de Locust
 ├── diseño_de_la_solucion.md  # requisitos RF/RNF
 ├── config/                   # settings, urls, wsgi/asgi
 ├── gestion/                  # única app Django
