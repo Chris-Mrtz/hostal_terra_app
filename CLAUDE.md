@@ -190,9 +190,11 @@ barras de Bootstrap y tablas.
 
 SPA React 18 + Vite + Bootstrap, servida desde `/app/` por Django (`SpaView`) y compilada a
 `static/app/` con nombres fijos. Pantallas: calendario, disponibilidad, formulario de reserva,
-reservas, huéspedes, habitaciones (CRUD completos), reportes y usuarios (solo ADMIN). El menú
-se arma según el rol, y `api.js` centraliza las llamadas a `/api/`. «Panel del día» y «Punto de
-venta» figuran en el menú pero aún no tienen pantalla.
+reservas, huéspedes, habitaciones (CRUD completos), caja, panel del día, reportes, usuarios y
+auditoría (reportes, usuarios y auditoría, solo ADMIN). El menú se arma según el rol, y `api.js` centraliza
+las llamadas a `/api/` (acepta `FormData` para archivos). El panel del día y los diálogos de check-in
+(firma en canvas) y check-out están en `Recepcion.jsx`; la auditoría (bitácora y log de sincronización)
+en `Auditoria.jsx`. El Punto de venta quedó fuera del alcance y no tiene pantalla.
 
 ### Patrones de diseño (`gestion/patterns.py`)
 

@@ -169,7 +169,7 @@ La sincronización es **bidireccional**. La "API de Booking.com" es un mock inte
 ## Paso 2: Diseño de Interfaces de Usuario (UI/UX)
 
 
-> **Estado actual:** la interfaz propia está implementada como una SPA en React (`/app/`) más plantillas de Django para el login, el registro y el portal del huésped. El panel de administración de Django queda solo como herramienta de soporte. La tabla de la sección 2 indica el estado de cada pantalla.
+> **Estado actual:** la interfaz propia está implementada como una SPA en React (`/app/`) más plantillas de Django para el login, el registro y el portal del huésped. El panel de administración de Django queda solo como herramienta de soporte. Todos los procesos del alcance tienen pantalla; el Punto de venta quedó fuera de esta entrega (ver la tabla).
 
 
 ### 1. Perfiles de Usuario y Funcionalidades Clave
@@ -187,14 +187,14 @@ El menú superior se arma según el rol; el servidor vuelve a validar cada permi
 |---|---|---|---|---|
 | 1 | **Calendario** (inicio) | Personal | Grilla de habitaciones × días con las reservas por color. Al elegir un rango, el panel lateral muestra la disponibilidad y el motivo de cada bloqueo (ocupada, capacidad, mantenimiento). Se actualiza al cambiar filtros y cada 60 s (RNF-04). Desde aquí se abre el **formulario de reserva**. | Implementada |
 | 2 | **Reservas** | Personal | Lista con filtros; confirmar, editar, cancelar y eliminar (solo canceladas, ADMIN). Abre la **cuenta de la reserva**: saldo, pagos (efectivo, tarjeta, transferencia y cobro en línea), comprobante PDF, reembolsos y consumos. | Implementada |
-| 3 | **Check-in / Check-out** | Personal | Captura de la firma del huésped y verificación de los requisitos (consentimiento, documento y escaneo); registro de la salida. | En construcción (paso 3) |
-| 4 | **Panel del día** | Personal | Llegadas y salidas de hoy, huéspedes en casa, habitaciones por limpiar y estado de la sincronización con Booking.com. | En construcción (paso 3) |
+| 3 | **Check-in / Check-out** | Personal | Diálogo desde el Panel del día o desde Reservas: verifica los requisitos (consentimiento, documento y escaneo, que se puede cargar ahí mismo), captura la **firma en un lienzo táctil** y registra la llegada. Para la salida muestra el saldo de la cuenta. | Implementada |
+| 4 | **Panel del día** | Personal | Indicadores del día; llegadas (botón de check-in), salidas de hoy o atrasadas y huéspedes alojados (check-out); habitaciones por preparar; últimas sincronizaciones con Booking.com y cantidad de errores. Se actualiza cada 60 s. | Implementada |
 | 5 | **Huéspedes** | Personal | CRUD con validación de RUT al escribir, documento enmascarado, consentimiento y anonimización (ADMIN). | Implementada |
 | 6 | **Habitaciones** | Personal (edición: ADMIN) | CRUD, estado de limpieza y disponibilidad. | Implementada |
 | 7 | **Caja** | Personal | Apertura con fondo inicial, cierre con arqueo (esperado, contado y diferencia) y reembolsos en efectivo. | Implementada |
 | 8 | **Reportes** | ADMIN | Ingresos, ticket promedio, ocupación y noches; por mes, canal y categoría; comparación con otro período; exportación CSV/PDF. | Implementada |
 | 9 | **Usuarios** | ADMIN | Aprobación de solicitudes de registro, roles y desactivación. | Implementada |
-| 10 | **Auditoría** | ADMIN | Consulta de la bitácora inmutable con filtros por usuario, acción y fecha. | En construcción (paso 3) |
+| 10 | **Auditoría** | ADMIN | Dos pestañas de solo lectura: la bitácora de acciones (filtros por usuario, acción, tabla y fechas) y el registro de sincronización con Booking.com (por resultado y dirección). | Implementada |
 | — | **Punto de venta (POS)** | — | Venta y arriendo de servicios secundarios. | **Fuera del alcance** de esta entrega: el modelo, la API (`/api/consumos/`) y el descuento atómico de stock existen; la pantalla no. |
 | — | Login, registro y portal del huésped | Público | Plantillas de Django. | Implementadas |
 

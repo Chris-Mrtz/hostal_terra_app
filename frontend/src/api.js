@@ -36,7 +36,9 @@ export async function api(ruta, { metodo = "GET", cuerpo, params, signal } = {})
   const opciones = { method: metodo, credentials: "same-origin", signal, headers: { Accept: "application/json" } };
   if (metodo !== "GET") {
     opciones.headers["X-CSRFToken"] = csrf();
-    if (cuerpo !== undefined) {
+    if (cuerpo instanceof FormData) {
+      opciones.body = cuerpo; // archivos (firma, escaneo): el navegador fija el multipart/form-data con su boundary
+    } else if (cuerpo !== undefined) {
       opciones.headers["Content-Type"] = "application/json";
       opciones.body = JSON.stringify(cuerpo);
     }
