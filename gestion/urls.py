@@ -1,5 +1,7 @@
 from django.urls import include, path, re_path
 from rest_framework.routers import DefaultRouter
+from django.views.generic.base import RedirectView
+from django.contrib.staticfiles.storage import staticfiles_storage
 
 from . import api, api_cobros, api_publico, views
 
@@ -46,6 +48,10 @@ api_urls = [
 ]
 
 urlpatterns = [
+    path(
+        "favicon.ico",
+        RedirectView.as_view(url=staticfiles_storage.url("favicon.png")),
+    ),
     path("", views.PublicoView.as_view(), name="inicio"),
     path("login/", views.LoginHostalView.as_view(), name="login"),
     path("logout/", views.LogoutHostalView.as_view(), name="logout"),
