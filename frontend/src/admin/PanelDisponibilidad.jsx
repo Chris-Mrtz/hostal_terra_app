@@ -1,5 +1,5 @@
 import React from "react";
-import { clp, larga } from "./fechas.js";
+import { clp, larga } from "../fechas.js";
 
 // Habitaciones libres para el rango y la cantidad de huéspedes elegidos.
 export default function PanelDisponibilidad({ seleccion, huespedes, setHuespedes, setFecha, disp, error, cargando, actualizado, onRefrescar, habitacionSugerida, onReservar }) {

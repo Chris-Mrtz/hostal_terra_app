@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { api } from "./api.js";
+import { api } from "../api.js";
 import { Alerta, Cargando, Casilla, Entrada, Modal, Paginacion, Selector, useDebounce, useEnvio, useListado } from "./crud.jsx";
 
 const ROLES = [["RECEPCIONISTA", "Recepcionista"], ["ADMIN", "Administradora"]];

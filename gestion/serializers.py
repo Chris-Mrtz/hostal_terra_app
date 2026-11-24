@@ -29,6 +29,7 @@ from .models import (
     EstadoConsumo,
     EstadoPago,
     EstadoReserva,
+    FotoHabitacion,
     FotoServicio,
     Habitacion,
     Huesped,
@@ -79,10 +80,41 @@ class ArchivoCargadoField(serializers.FileField):
 # ---------------------------------------------------------------------------
 # Habitaciones
 # ---------------------------------------------------------------------------
+class FotoHabitacionSerializer(serializers.ModelSerializer):
+    archivo = ArchivoCargadoField(write_only=True)
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = FotoHabitacion
+        fields = ("id", "orden", "descripcion", "archivo", "tipo_mime", "tamano_bytes", "url")
+        read_only_fields = ("orden", "tipo_mime", "tamano_bytes")  # el orden lo asigna el servidor (la nueva va al final)
+
+    def get_url(self, obj) -> str:
+        return reverse("foto-habitacion-publica", args=[obj.pk])
+
+    def validate_descripcion(self, valor):
+        if _CONTROL.search(valor):
+            raise serializers.ValidationError("Contiene caracteres no permitidos.")
+        return valor.strip()
+
+    def create(self, validated_data):
+        contenido = validated_data.pop("archivo")
+        return FotoHabitacion.crear(self.context["habitacion"], contenido, descripcion=validated_data.get("descripcion", ""))
+
+
 class HabitacionSerializer(SerializerSeguro):
+    fotos = serializers.SerializerMethodField()
+
     class Meta:
         model = Habitacion
-        fields = ("id", "numero", "tipo_habitacion", "capacidad_plazas", "precio_noche", "estado_limpieza", "disponible")
+        fields = ("id", "numero", "tipo_habitacion", "capacidad_plazas", "precio_noche", "estado_limpieza", "disponible", "fotos")
+
+    def get_fotos(self, obj) -> list:
+        # Nunca se trae el binario para listar: si no vino precargado, se pide sin la columna `contenido`.
+        fotos = getattr(obj, "_prefetched_objects_cache", {}).get("fotos")
+        if fotos is None:
+            fotos = obj.fotos.defer("contenido")
+        return FotoHabitacionSerializer(fotos, many=True, context=self.context).data
 
 
 class EstadoLimpiezaSerializer(serializers.Serializer):

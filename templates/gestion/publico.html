@@ -1,0 +1,21 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hostal Terra · Habitaciones con baño privado en Puerto Natales</title>
+  <meta name="description" content="Hostal Terra, Puerto Natales. Habitaciones dobles y matrimoniales con baño privado. Revise la disponibilidad en tiempo real y reserve directo con el hostal.">
+  <meta name="theme-color" content="#2a2650">
+  {# Tipografías: si no cargan, el sitio usa las de respaldo definidas en publico.css. #}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
+  <link rel="stylesheet" href="{% static 'app/app.css' %}">
+</head>
+<body class="tp">
+  {# Sin datos de sesión: esto es el sitio público. El panel del personal se sirve desde /app/ (spa.html). #}
+  <div id="root"><noscript>Este sitio necesita JavaScript. Para reservar, escríbanos o llámenos.</noscript></div>
+  <script type="module" src="{% static 'app/app.js' %}"></script>
+</body>
+</html>

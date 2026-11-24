@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { api, ErrorApi } from "./api.js";
-import { clp, larga } from "./fechas.js";
+import { api, ErrorApi } from "../api.js";
+import { clp, larga } from "../fechas.js";
 
 const VACIO = { nombres: "", apellidos: "", nacionalidad: "Chilena", email: "", telefono: "" };
 

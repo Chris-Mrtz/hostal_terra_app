@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { api } from "./api.js";
+import { api } from "../api.js";
 import { Alerta, Cargando, Paginacion, useListado } from "./crud.jsx";
-import { fechaHora } from "./formatos.js";
+import { fechaHora } from "../formatos.js";
 
 // Auditoría (CU-06, solo ADMIN): consulta de las dos tablas inmutables (solo INSERT).
 // No hay acciones de edición ni borrado: el servidor tampoco las permite.

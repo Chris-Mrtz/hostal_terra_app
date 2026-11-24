@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { api, ErrorApi } from "./api.js";
+import { api, ErrorApi } from "../api.js";
 import { Alerta, Cargando, Casilla, Entrada, Modal, Paginacion, Selector, SelectorHuesped, useDebounce, useEnvio, useListado } from "./crud.jsx";
-import { clp, larga, noches } from "./fechas.js";
+import { clp, larga, noches } from "../fechas.js";
 import { DialogoCheckin, DialogoCheckout } from "./Recepcion.jsx";
 
 const ESTADOS = [["", "Todos los estados"], ["PENDIENTE", "Pendiente"], ["CONFIRMADA", "Confirmada"], ["CHECKIN", "Check-in"], ["CHECKOUT", "Check-out"], ["CANCELADA", "Cancelada"]];

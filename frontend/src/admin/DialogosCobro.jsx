@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
-import { api } from "./api.js";
+import { api } from "../api.js";
 import { Alerta, Casilla, Entrada, Modal, Selector, useEnvio } from "./crud.jsx";
-import { OPCIONES_MONEDA, dinero } from "./formatos.js";
+import { OPCIONES_MONEDA, dinero } from "../formatos.js";
 
 const METODOS = [["EFECTIVO", "Efectivo"], ["TRANSFERENCIA", "Transferencia"], ["TARJETA", "Tarjeta (terminal físico)"]];
 const TIPOS_TARJETA = [["CREDITO", "Crédito"], ["DEBITO", "Débito"]];

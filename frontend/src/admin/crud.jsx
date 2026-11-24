@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { api, ErrorApi } from "./api.js";
+import { api, ErrorApi } from "../api.js";
 
 // Piezas comunes del CRUD en React: listado paginado, modal, campos y manejo de errores.
 // La API (DRF) valida y autoriza; aquí solo se muestran sus mensajes.

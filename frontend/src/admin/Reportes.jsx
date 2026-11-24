@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { api } from "./api.js";
-import { clp, iso, larga, noches, sumarDias } from "./fechas.js";
+import { api } from "../api.js";
+import { clp, iso, larga, noches, sumarDias } from "../fechas.js";
 
 const hoy = new Date();
 const GRAN = { dia: "por día", semana: "por semana", mes: "por mes" };

@@ -10,6 +10,7 @@ from .models import (
     BitacoraAuditoria,
     ConsumoServicio,
     DocumentoHuesped,
+    FotoHabitacion,
     FotoServicio,
     Habitacion,
     Huesped,
@@ -123,6 +124,12 @@ class DocumentoHuespedForm(CargaArchivoForm):
         fields = ("huesped", "reserva", "tipo")
 
 
+class FotoHabitacionForm(CargaArchivoForm):
+    class Meta:
+        model = FotoHabitacion
+        fields = ("habitacion", "orden", "descripcion")
+
+
 class FotoServicioForm(CargaArchivoForm):
     class Meta:
         model = FotoServicio
@@ -150,6 +157,13 @@ class DocumentoHuespedAdmin(ArchivoAdmin):
     list_display = ("huesped", "tipo", "reserva", "tipo_mime", "tamano_bytes", "fecha_carga")
     list_filter = ("tipo", "tipo_mime")
     autocomplete_fields = ("huesped",)
+
+
+@admin.register(FotoHabitacion)
+class FotoHabitacionAdmin(ArchivoAdmin):
+    form = FotoHabitacionForm
+    columna_binaria = "contenido"
+    list_display = ("habitacion", "orden", "descripcion", "tipo_mime", "tamano_bytes", "fecha_carga")
 
 
 @admin.register(FotoServicio)

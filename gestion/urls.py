@@ -1,7 +1,7 @@
 from django.urls import include, path, re_path
 from rest_framework.routers import DefaultRouter
 
-from . import api, api_cobros, views
+from . import api, api_cobros, api_publico, views
 
 router = DefaultRouter()
 router.register("habitaciones", api.HabitacionViewSet, basename="habitacion")
@@ -24,6 +24,12 @@ api_urls = [
     path("reportes/exportar/", api.ReporteExportarView.as_view(), name="api-reportes-exportar"),
     path("panel-dia/", api.PanelDiaView.as_view(), name="api-panel-dia"),
     path("publico/fotos/<int:pk>/", api.FotoPublicaView.as_view(), name="foto-publica"),
+    # Sitio web público (sin sesión): catálogo, disponibilidad y solicitud de reserva
+    path("publico/paises/", api_publico.PaisesPublicosView.as_view(), name="api-publico-paises"),
+    path("publico/habitaciones/", api_publico.HabitacionesPublicasView.as_view(), name="api-publico-habitaciones"),
+    path("publico/disponibilidad/", api_publico.DisponibilidadPublicaView.as_view(), name="api-publico-disponibilidad"),
+    path("publico/reservas/", api_publico.ReservaPublicaView.as_view(), name="api-publico-reservas"),
+    path("publico/fotos-habitaciones/<int:pk>/", api_publico.FotoHabitacionPublicaView.as_view(), name="foto-habitacion-publica"),
     path("portal/<str:token>/", api.PortalResumenView.as_view(), name="api-portal"),
     path("portal/<str:token>/preregistro/", api.PortalPreRegistroView.as_view(), name="api-portal-preregistro"),
     path("portal/<str:token>/catalogo/", api.PortalCatalogoView.as_view(), name="api-portal-catalogo"),
@@ -40,7 +46,7 @@ api_urls = [
 ]
 
 urlpatterns = [
-    path("", views.InicioView.as_view(), name="inicio"),
+    path("", views.PublicoView.as_view(), name="inicio"),
     path("login/", views.LoginHostalView.as_view(), name="login"),
     path("logout/", views.LogoutHostalView.as_view(), name="logout"),
     path("registro/", views.RegistroView.as_view(), name="registro"),
@@ -49,4 +55,8 @@ urlpatterns = [
     path("portal/<str:token>/", views.PortalView.as_view(), name="portal"),
     path("pagos/retorno/", api_cobros.RetornoPagoView.as_view(), name="pago-retorno"),  # vuelta desde la pasarela
     path("api/", include(api_urls)),
+    # Sitio público: React Router resuelve /habitaciones, /reservar, /contacto, etc. Va al final para que
+    # las rutas anteriores tengan prioridad. Se excluyen los prefijos del sistema (también sin barra final, para que
+    # APPEND_SLASH siga redirigiendo /app → /app/) y las rutas con punto (favicon.ico, robots.txt) dan 404.
+    re_path(r"^(?!(?:api|admin|static|app|login|logout|registro|portal|pagos)(?:/|$))[^.]*$", views.PublicoView.as_view()),
 ]

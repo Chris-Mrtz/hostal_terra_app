@@ -114,15 +114,59 @@ python manage.py test gestion          # la suite completa debe pasar
 |---|---|---|
 | Administradora (`ADMIN`) | `createsuperuser`, o aprobando una solicitud y asignando el rol | Todo: reportes, usuarios, auditoría, habitaciones, catálogo y borrados |
 | Recepcionista (`RECEPCIONISTA`) | Se registra en `/registro/`; la cuenta queda inactiva hasta que la administradora la aprueba en **Usuarios** | Calendario, reservas, huéspedes, cobros y caja |
+| Visitante | No tiene cuenta | Sitio público (`/`): habitaciones, precios, ubicación, contacto y solicitud de reserva |
 | Huésped | No tiene cuenta | Portal por enlace firmado (`/portal/<token>/`): pre-registro y catálogo |
 
 Pantallas: Calendario y disponibilidad, Reservas (con la cuenta de cobros), Huéspedes,
 Habitaciones, Caja, Reportes y Usuarios.
 
+## Sitio público y panel del personal
+
+Una sola app React (React Router) con dos zonas separadas por el servidor:
+
+| Zona | URL | Plantilla | Acceso |
+|---|---|---|---|
+| Sitio público | `/`, `/habitaciones`, `/reservar`, `/nosotros`, `/historia`, `/ubicacion`, `/contacto` | `gestion/publico.html` | Libre, sin sesión |
+| Panel del personal | `/app/`, `/app/reservas`, `/app/caja`… | `gestion/spa.html` | Sesión + rol (`LoginRequiredMixin` y permisos de la API) |
+
+El panel se descarga como paquete aparte (carga diferida): quien visita el sitio público no baja su código.
+
+**Reservas web y anti-overbooking.** El sitio usa `/api/publico/` (sin sesión, con límite de uso por IP):
+`habitaciones/` (catálogo), `disponibilidad/` (solo las habitaciones libres) y `reservas/` (solicitud). La
+solicitud se guarda con `Reserva.save()`, la misma regla que usa el panel y el webhook de Booking.com
+(bloqueo de la habitación + validación de solapamiento): no hay una segunda implementación que pueda
+desfasarse. Si otra persona toma la habitación antes, la API responde 409 y el sitio pide elegir otra. La reserva
+queda **PENDIENTE** (canal `WEB`) hasta que el personal la confirma, y bloquea las fechas desde ese momento.
+
+Textos y datos de contacto del sitio: `frontend/src/publico/contenido.js` (lo que está vacío no se muestra).
+
+**Fotos.**
+- *Habitaciones:* la administradora las sube desde el panel (**Habitaciones > Fotos**): varias a la vez, con foto
+  principal y descripción. Al guardarlas, el servidor las reduce a 1600 px, corrige la orientación y elimina los
+  metadatos EXIF (incluida la ubicación GPS del celular). Se guardan en la BD (`FotoHabitacion`, hasta 12 por
+  habitación) y el sitio las sirve en versiones de 480, 960 y 1600 px con caché.
+- *Mientras no haya fotos reales*, el sitio muestra marcos con el texto "Foto próximamente" donde irán (habitaciones,
+  sección "El hostal", lista de reserva). Se ocultan con `ESPACIOS_FOTO = false` en `contenido.js`; se reemplazan solos
+  al subir las fotos.
+- *Hostal en general* (fachada, living, entorno): copie los archivos a `frontend/public/fotos/`, declárelos en
+  `FOTOS_HOSTAL` y `fotoPortada` de `contenido.js` y ejecute `npm run build`.
+
+**Datos del cliente en la reserva web.** Nacionalidad es una lista de países (`gestion/paises.py`, la sirve
+`/api/publico/paises/` y el servidor valida que el valor esté en ella). El documento se pide con su tipo (RUT, pasaporte o
+DNI) y se valida igual que en el resto del sistema (RUT con módulo 11; otros, 5 a 20 letras o números). Se guarda cifrado
+y nunca se devuelve en la respuesta. Si ese documento ya pertenece a otro huésped, la reserva continúa sin vincularlo ni
+revelar nada (mismo criterio del pre-registro del portal): recepción lo completa a la llegada. El panel del personal sigue
+usando texto libre para la nacionalidad.
+
+**Personas por reserva.** El selector del sitio llega hasta la mayor capacidad entre las habitaciones publicadas
+(se cambia en el panel, campo *Capacidad* de cada habitación). Cada reserva es de una habitación; para grupos
+mayores se hace una solicitud por habitación.
+
 ## Frontend
 
-El código fuente está en `frontend/src/` y la versión compilada en `static/app/`, que **se
-versiona en git** porque Render no ejecuta Node.
+El código fuente está en `frontend/src/` (`admin/` = panel, `publico/` = sitio público) y la versión compilada en
+`static/app/`, que **se versiona en git** porque Render no ejecuta Node. Tras cualquier cambio en el frontend hay
+que ejecutar `npm run build` y commitear `static/app/`.
 
 ```bash
 cd frontend
@@ -176,8 +220,8 @@ gestion/         Única app Django
   patterns.py    Patrones GoF: Singleton (ConexionBookingAPI) y Observer (ReservaSubject)
   seguridad.py   Cifrado, blind index, validación de archivos y RUT, HMAC
   test/          Pruebas automatizadas
-templates/       Login, registro, SPA y portal del huésped
-frontend/        Código fuente de React
+templates/       Login, registro, sitio público, panel (SPA) y portal del huésped
+frontend/        Código fuente de React (src/admin = panel, src/publico = sitio público)
 static/app/      React compilado (versionado)
 tests/carga/     Prueba de carga con Locust
 docs/            Plan de pruebas y reportes

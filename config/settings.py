@@ -202,6 +202,9 @@ REST_FRAMEWORK = {
         "anon": "600/hour",
         "user": "3000/hour",
         "portal": "30/minute",   # portal del huésped (enlace firmado)
+        "publico": "120/minute",        # sitio web: catálogo y disponibilidad (solo lectura)
+        "publico_fotos": "600/minute",  # sitio web: imágenes (cada página carga varias)
+        "publico_reserva": "10/hour",   # sitio web: solicitudes de reserva (evita bloquear fechas con spam)
         "webhook": "120/minute",  # avisos de Booking.com
     },
     "NUM_PROXIES": NUM_PROXIES or None,
