@@ -3,7 +3,7 @@ from rest_framework.routers import DefaultRouter
 from django.views.generic.base import RedirectView
 from django.contrib.staticfiles.storage import staticfiles_storage
 
-from . import api, api_cobros, api_publico, views
+from . import api, api_checkin, api_cobros, api_publico, views
 
 router = DefaultRouter()
 router.register("habitaciones", api.HabitacionViewSet, basename="habitacion")
@@ -36,6 +36,9 @@ api_urls = [
     path("portal/<str:token>/preregistro/", api.PortalPreRegistroView.as_view(), name="api-portal-preregistro"),
     path("portal/<str:token>/catalogo/", api.PortalCatalogoView.as_view(), name="api-portal-catalogo"),
     path("portal/<str:token>/solicitudes/", api.PortalSolicitudesView.as_view(), name="api-portal-solicitudes"),
+    path("portal/<str:token>/checkin/", api_checkin.PortalCheckinView.as_view(), name="api-portal-checkin"),
+    path("reservas/<int:pk>/checkin-digital/", api_checkin.CheckinDigitalEstadoView.as_view(), name="api-checkin-digital"),
+    path("reservas/<int:pk>/checkin-digital/enviar/", api_checkin.EnviarEnlaceCheckinView.as_view(), name="api-checkin-digital-enviar"),
     path("booking/webhook/", api.WebhookBookingView.as_view(), name="api-booking-webhook"),
     # Cobros: panel de cuenta de la reserva, caja y reembolsos
     path("reservas/<int:pk>/cuenta/", api_cobros.CuentaReservaView.as_view(), name="api-cuenta"),
@@ -58,6 +61,7 @@ urlpatterns = [
     path("registro/", views.RegistroView.as_view(), name="registro"),
     path("app/", views.SpaView.as_view(), name="app"),
     re_path(r"^app/.+$", views.SpaView.as_view()),  # rutas internas de React
+    path("portal/", views.PortalSinEnlaceView.as_view(), name="portal-sin-enlace"),
     path("portal/<str:token>/", views.PortalView.as_view(), name="portal"),
     path("pagos/retorno/", api_cobros.RetornoPagoView.as_view(), name="pago-retorno"),  # vuelta desde la pasarela
     path("api/", include(api_urls)),

@@ -183,6 +183,17 @@ class SincronizadorBookingObserver(IReservaObserver):
         return estado == EstadoSync.EXITO
 
 
+class EnlaceCheckinObserver(IReservaObserver):
+    """Envía el enlace al confirmar una reserva cuya llegada ya está dentro del plazo configurado."""
+
+    def actualizar(self, reserva, evento: EventoReserva) -> None:
+        if evento != EventoReserva.CONFIRMADA:
+            return
+        from .services_checkin import enviar_enlace_automatico
+
+        enviar_enlace_automatico(reserva)
+
+
 # Sujeto global de la aplicación; los observadores se registran en GestionConfig.ready().
 reserva_subject = ReservaSubject()
 
@@ -190,3 +201,5 @@ reserva_subject = ReservaSubject()
 def registrar_observadores_por_defecto() -> None:
     if not any(isinstance(o, SincronizadorBookingObserver) for o in reserva_subject.observadores):
         reserva_subject.adjuntar(SincronizadorBookingObserver())
+    if not any(isinstance(o, EnlaceCheckinObserver) for o in reserva_subject.observadores):
+        reserva_subject.adjuntar(EnlaceCheckinObserver())

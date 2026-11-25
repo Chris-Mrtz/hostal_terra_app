@@ -32,6 +32,7 @@ from rest_framework.views import exception_handler as manejador_drf
 from . import reportes, seguridad, services, services_cobros
 from .models import (
     BitacoraAuditoria,
+    CheckinDigital,
     ConsumoServicio,
     DocumentoHuesped,
     EstadoConsumo,
@@ -488,6 +489,11 @@ class ReservaViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets.Mo
             return CheckinSerializer
         return ReservaSerializer
 
+    def get_queryset(self):
+        return super().get_queryset().annotate(
+            checkin_digital_completo=Exists(CheckinDigital.objects.filter(reserva=OuterRef("pk")))
+        )
+
     def perform_create(self, serializer):
         services.auditar(self.request.user, "CREAR_RESERVA", serializer.save())
 
@@ -764,6 +770,8 @@ class PortalBaseView(APIView):
 class PortalResumenView(PortalBaseView):
     def get(self, request, token):
         r = self.reserva(token)
+        from . import services_checkin
+
         return Response({
             "codigo_reserva": r.codigo_reserva,
             "huesped": r.huesped.nombres,
@@ -772,6 +780,14 @@ class PortalResumenView(PortalBaseView):
             "fecha_fin": r.fecha_fin,
             "preregistro_abierto": r.estado_reserva in (EstadoReserva.PENDIENTE, EstadoReserva.CONFIRMADA),
             "preregistro_completo": r.huesped.consentimiento_ley and r.huesped.tiene_documento,
+            "checkin_digital_completo": CheckinDigital.objects.filter(reserva=r).exists(),
+            "pide_firma": services_checkin.firma_en_portal(),
+            "nombres": r.huesped.nombres,
+            "apellidos": r.huesped.apellidos,
+            "nacionalidad": r.huesped.nacionalidad,
+            "consentimiento": services_checkin.texto_consentimiento(),
+            "archivo_max_mb": settings.ARCHIVO_MAX_BYTES // (1024 * 1024),
+            "establecimiento": services_checkin.nombre_establecimiento(),
         })
 
 

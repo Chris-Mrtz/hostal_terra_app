@@ -219,13 +219,14 @@ class ReservaSerializer(SerializerSeguro):
     habitacion_numero = serializers.CharField(source="habitacion.numero", read_only=True)
     usuario_crea = serializers.CharField(source="usuario_crea.username", read_only=True, default=None)
     noches = serializers.IntegerField(read_only=True)
+    checkin_digital = serializers.BooleanField(source="checkin_digital_completo", read_only=True, default=False)
 
     class Meta:
         model = Reserva
         fields = (
             "id", "codigo_reserva", "huesped", "huesped_nombre", "habitacion", "habitacion_numero",
             "fecha_inicio", "fecha_fin", "noches", "cantidad_huespedes", "canal_origen", "estado_reserva",
-            "id_externo_booking", "fecha_checkin", "fecha_checkout", "usuario_crea",
+            "id_externo_booking", "fecha_checkin", "fecha_checkout", "usuario_crea", "checkin_digital",
         )
         # El estado solo cambia con las acciones confirmar, cancelar, check-in y check-out.
         read_only_fields = ("codigo_reserva", "estado_reserva", "fecha_checkin", "fecha_checkout")

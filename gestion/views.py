@@ -142,3 +142,14 @@ class PortalView(TemplateView):
         contexto = super().get_context_data(**kwargs)
         contexto["datos_portal"] = {"token": kwargs["token"]}
         return contexto
+
+
+class PortalSinEnlaceView(TemplateView):
+    """Explica cómo acceder al portal cuando se abre sin el enlace personal."""
+
+    template_name = "gestion/portal.html"
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["datos_portal"] = {"token": ""}
+        return contexto

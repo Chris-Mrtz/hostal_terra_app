@@ -34,10 +34,12 @@ from .choices import (
     TRANSICIONES_REEMBOLSO,
     TRANSICIONES_RESERVA,
     CanalCobro,
+    CanalEnvio,
     CanalOrigen,
     CategoriaServicio,
     DireccionSync,
     EstadoConsumo,
+    EstadoEnvio,
     EstadoDocTributario,
     EstadoLimpieza,
     EstadoPago,
@@ -46,6 +48,7 @@ from .choices import (
     EstadoSesionCaja,
     EstadoSync,
     MetodoPago,
+    MotivoEnvio,
     Moneda,
     OperacionPasarela,
     ProveedorPago,
@@ -76,6 +79,7 @@ from .pagos import Pago, Reembolso, SesionCaja
 from .pasarelas import EventoWebhookPago, TransaccionPasarela
 from .tributario import DatosTributariosReserva, DocumentoTributario
 from .trazabilidad import BitacoraAuditoria, LogSincronizacion
+from .checkin import CheckinDigital, EnvioEnlaceCheckin
 
 __all__ = [
     "RolUsuario",
@@ -91,6 +95,9 @@ __all__ = [
     "TRANSICIONES_PAGO",
     "Moneda",
     "CanalCobro",
+    "CanalEnvio",
+    "MotivoEnvio",
+    "EstadoEnvio",
     "TipoTarjeta",
     "ProveedorPago",
     "EstadoSesionCaja",
@@ -133,4 +140,6 @@ __all__ = [
     "DocumentoTributario",
     "LogSincronizacion",
     "BitacoraAuditoria",
+    "CheckinDigital",
+    "EnvioEnlaceCheckin",
 ]

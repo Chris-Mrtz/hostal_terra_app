@@ -1,0 +1,26 @@
+{
+ "count": 1,
+ "next": null,
+ "previous": null,
+ "results": [
+  {
+   "id": 1,
+   "codigo_reserva": "HT-847272CC",
+   "huesped": 1,
+   "huesped_nombre": "Ana María Pérez Soto",
+   "habitacion": 1,
+   "habitacion_numero": "1",
+   "fecha_inicio": "2026-11-21",
+   "fecha_fin": "2026-11-23",
+   "noches": 2,
+   "cantidad_huespedes": 2,
+   "canal_origen": "DIRECTA",
+   "estado_reserva": "CONFIRMADA",
+   "id_externo_booking": null,
+   "fecha_checkin": null,
+   "fecha_checkout": null,
+   "usuario_crea": null,
+   "checkin_digital": false
+  }
+ ]
+}

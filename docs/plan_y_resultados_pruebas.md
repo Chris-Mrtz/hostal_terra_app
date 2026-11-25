@@ -81,7 +81,7 @@ del proyecto. Su lógica de stock sí se prueba por modelo, API y concurrencia (
 | **CU-06** Trazabilidad inmutable | `test_seguridad.py` (Inmutable), `test_api_reservas.py` (auditoría en el flujo) | 2 |
 | RNF-SEG Cifrado, blind index, archivos, HMAC, IP, CSV | `test_seguridad.py` | 13 |
 | RNF-SEG Autenticación y RBAC | `test_seguridad.py` (BloqueoLogin), `test_api_reservas.py` (Permisos) | 7 |
-| Portal del huésped (enlace firmado) | `test_api_reservas.py` (PortalHuesped) | 2 |
+| Portal y check-in digital (enlace firmado, envío automático y rutas públicas) | `test_api_reservas.py` (PortalHuesped), `test_checkin_digital.py` | 6 |
 | Validación de RUT (módulo 11) | `test_rut.py` | 7 |
 | Comandos de gestión (`cargar_demo`, `crear_usuarios_prueba`) | `test_comandos.py` | 2 |
 | Rendimiento y concurrencia (RNF-04) | `tests/carga/locustfile.py` | 3 escenarios |
@@ -162,6 +162,9 @@ Leyenda: ✅ obtenido = esperado. Tipo: N = normal, B = borde, X = negativo, C =
 | CP-SEG-18 | Cuenta pendiente de aprobación (`is_active=False`) | X | Sin acceso | ✅ |
 | CP-SEG-19 | Portal con token válido, alterado y de reserva cancelada | N/X | 200, luego ≥ 400 y ≥ 400 | ✅ |
 | CP-SEG-20 | El portal no expone el número de documento | X | Ni el número ni el campo cifrado en la respuesta | ✅ |
+| CP-SEG-21 | Abrir `/portal` sin token y abrir el enlace firmado | N | Redirige a `/portal/` y ambas páginas responden 200 con instrucciones o datos del enlace | ✅ |
+| CP-SEG-22 | Rutas del check-in y estado de recepción | X | La ruta pública reconoce la URL (405 a GET); el estado autenticado responde y marca la reserva | ✅ |
+| CP-SEG-23 | Confirmar una reserva próxima a la llegada | B | Envía un correo con enlace firmado y registra el envío | ✅ |
 
 ### 6.5 Cobros y caja (CU-04) — `test_cobros.py`, `test_api_cobros.py`
 
