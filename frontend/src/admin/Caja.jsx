@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { api } from "./api.js";
+import { api } from "../api.js";
 import { Alerta, Cargando, Entrada, Modal, Selector, useEnvio } from "./crud.jsx";
-import { OPCIONES_MONEDA, dinero, fechaHora } from "./formatos.js";
+import { OPCIONES_MONEDA, dinero, fechaHora } from "../formatos.js";
 
 // Turnos de caja (efectivo). Cada usuario abre su caja por moneda, cobra en efectivo y la cierra
 // contando lo que hay: el sistema calcula el efectivo esperado y la diferencia.

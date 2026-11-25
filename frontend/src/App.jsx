@@ -1,188 +1,49 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { api, ErrorApi } from "./api.js";
-import Calendario, { DIAS_VENTANA } from "./Calendario.jsx";
-import Caja from "./Caja.jsx";
-import { Alerta } from "./crud.jsx";
-import PanelCuenta from "./PanelCuenta.jsx";
-import PanelDisponibilidad from "./PanelDisponibilidad.jsx";
-import PanelDia from "./Recepcion.jsx";
-import Auditoria from "./Auditoria.jsx";
-import FormularioReserva from "./FormularioReserva.jsx";
-import Reportes from "./Reportes.jsx";
-import Reservas from "./Reservas.jsx";
-import Huespedes from "./Huespedes.jsx";
-import Habitaciones from "./Habitaciones.jsx";
-import Usuarios from "./Usuarios.jsx";
-import { hoyISO, noches, sumarDias } from "./fechas.js";
+import React, { lazy, Suspense, useEffect } from "react";
+import { Route, Routes } from "react-router-dom";
+import PublicoLayout from "./publico/PublicoLayout.jsx";
+import Inicio from "./publico/Inicio.jsx";
+import Habitaciones from "./publico/Habitaciones.jsx";
+import Reservar from "./publico/Reservar.jsx";
+import { Contacto, Historia, NoEncontrada, Nosotros, Ubicacion } from "./publico/Paginas.jsx";
+import { Cargando } from "./publico/componentes.jsx";
 
-const REFRESCO_MS = 60000; // "tiempo real" = consulta al cambiar filtros + refresco cada 60 s (RNF-04, sin WebSockets)
-const hora = () => new Date().toLocaleTimeString("es-CL");
+// El panel del personal es un paquete aparte (carga diferida): quien visita el sitio público nunca lo descarga.
+const AdminApp = lazy(() => import("./admin/AdminApp.jsx"));
 
-// Menú según rol (el servidor vuelve a validar cada permiso).
-const MENU = [
-  { id: "calendario", texto: "Calendario", listo: true },
-  { id: "reservas", texto: "Reservas", listo: true },
-  { id: "huespedes", texto: "Huéspedes", listo: true },
-  { id: "habitaciones", texto: "Habitaciones", listo: true },
-  { id: "caja", texto: "Caja", listo: true },
-  { id: "panel", texto: "Panel del día", listo: true },
-  { id: "reportes", texto: "Reportes", admin: true, listo: true },
-  { id: "usuarios", texto: "Usuarios", admin: true, listo: true },
-  { id: "auditoria", texto: "Auditoría", admin: true, listo: true },
-];
-
-function useCalendarioYDisponibilidad(inicio, seleccion, huespedes) {
-  const [cal, setCal] = useState(null);
-  const [disp, setDisp] = useState(null);
-  const [errCal, setErrCal] = useState("");
-  const [errDisp, setErrDisp] = useState("");
-  const [cargando, setCargando] = useState(false);
-  const [actualizado, setActualizado] = useState("");
-  const [tick, setTick] = useState(0);
-  const ctl = useRef(null);
-
+// Segmentación público / administrador:
+//  - Django decide qué página entrega: /app/... (spa.html) exige sesión y trae `sesion`; el resto (publico.html) no.
+//  - Aquí, React Router reparte las rutas: /app/* es el panel; todo lo demás es el sitio público.
+//  - La seguridad real está en el servidor (LoginRequiredMixin + permisos por rol de la API); esto solo ordena la interfaz.
+function RutaPersonal({ sesion, children }) {
   useEffect(() => {
-    const t = setInterval(() => !document.hidden && setTick((n) => n + 1), REFRESCO_MS);
-    return () => clearInterval(t);
-  }, []);
-
-  const completo = seleccion.desde && seleccion.hasta && seleccion.hasta > seleccion.desde;
-  useEffect(() => {
-    ctl.current?.abort();
-    const c = (ctl.current = new AbortController());
-    setCargando(true);
-    const pedidoCal = api("/api/calendario/", { params: { desde: inicio, hasta: sumarDias(inicio, DIAS_VENTANA) }, signal: c.signal })
-      .then((r) => { setCal(r); setErrCal(""); });
-    const pedidoDisp = completo
-      ? api("/api/disponibilidad/", { params: { desde: seleccion.desde, hasta: seleccion.hasta, huespedes }, signal: c.signal })
-          .then((r) => { setDisp(r); setErrDisp(""); })
-      : Promise.resolve(setDisp(null));
-    Promise.allSettled([
-      pedidoCal.catch((e) => e.name !== "AbortError" && setErrCal(e.message)),
-      pedidoDisp.catch((e) => { if (e.name !== "AbortError") { setErrDisp(e.message); setDisp(null); } }),
-    ]).then(() => { if (!c.signal.aborted) { setCargando(false); setActualizado(hora()); } });
-    return () => c.abort();
-  }, [inicio, seleccion.desde, seleccion.hasta, huespedes, tick, completo]);
-
-  return { cal, disp, errCal, errDisp, cargando, actualizado, refrescar: () => setTick((n) => n + 1) };
+    if (!sesion) window.location.replace("/login/?next=/app/"); // sin datos de sesión: se pasa por el login
+  }, [sesion]);
+  return sesion ? children : null;
 }
 
 export default function App({ sesion }) {
-  const [vista, setVista] = useState("calendario");
-  const [inicio, setInicio] = useState(hoyISO());
-  const [seleccion, setSeleccion] = useState({ desde: null, hasta: null });
-  const [huespedes, setHuespedes] = useState(2);
-  const [habSugerida, setHabSugerida] = useState(null);
-  const [reservando, setReservando] = useState(null);
-  const [aviso, setAviso] = useState("");
-  // Cuenta de una reserva abierta (panel de cobros) y resultado del último cobro online.
-  const [cuentaId, setCuentaId] = useState(null);
-  const [avisoCobro, setAvisoCobro] = useState(null);
-  // Vuelta desde la pasarela de pago: /pagos/retorno/ redirige a /app/?cobro=...&reserva=... Se muestra el
-  // resultado y se reabre la cuenta de la reserva.
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const cobro = q.get("cobro");
-    if (!cobro) return;
-    window.history.replaceState({}, "", window.location.pathname);
-    const textos = {
-      PAGADO: ["success", "El cobro con tarjeta fue aprobado."],
-      FALLIDO: ["warning", "El cobro con tarjeta no se concretó (rechazado, abandonado o vencido). No se cobró nada."],
-      PENDIENTE: ["info", "El cobro con tarjeta sigue pendiente de confirmación."],
-      ERROR: ["danger", q.get("detalle") || "No se pudo procesar el retorno de la pasarela de pago."],
-    };
-    const [tipo, texto] = textos[cobro] || textos.ERROR;
-    setAvisoCobro({ tipo, texto });
-    const reserva = Number(q.get("reserva"));
-    if (reserva) { setVista("reservas"); setCuentaId(reserva); }
-  }, []);
-  // Solicitudes de cuenta pendientes (solo la administradora): contador en el menú, se actualiza al cambiar de pestaña.
-  const [pendientes, setPendientes] = useState(0);
-  const [tickPend, setTickPend] = useState(0);
-  useEffect(() => {
-    if (!sesion.es_admin) return;
-    api("/api/usuarios/", { params: { pendientes: "true" } }).then((r) => setPendientes(r.count ?? 0)).catch(() => {});
-  }, [sesion.es_admin, vista, tickPend]);
-  const { cal, disp, errCal, errDisp, cargando, actualizado, refrescar } = useCalendarioYDisponibilidad(inicio, seleccion, huespedes);
-
-  // Selección en dos clics: llegada y luego salida (las noches son [llegada, salida)).
-  const elegirDia = useCallback((d, habId) => {
-    setAviso("");
-    setSeleccion((s) => {
-      if (!s.desde || s.hasta || d <= s.desde) return { desde: d, hasta: null };
-      return { desde: s.desde, hasta: d };
-    });
-    setHabSugerida(habId);
-  }, []);
-
-  const setFecha = (cual, valor) => setSeleccion((s) => {
-    const n = { ...s, [cual]: valor || null };
-    if (n.desde && n.hasta && n.hasta <= n.desde) n.hasta = null;
-    return n;
-  });
-  const mover = (dias) => setInicio((i) => (dias === 0 ? hoyISO() : sumarDias(i, dias)));
-
-  const menu = MENU.filter((m) => !m.admin || sesion.es_admin);
-  const nNoches = seleccion.desde && seleccion.hasta ? noches(seleccion.desde, seleccion.hasta) : 0;
-
   return (
-    <>
-      <ul className="nav nav-pills mb-3 flex-wrap gap-1" role="tablist">
-        {menu.map((m) => (
-          <li className="nav-item" key={m.id}>
-            <button className={`nav-link text-nowrap ${vista === m.id ? "active" : ""}`} role="tab" aria-selected={vista === m.id} onClick={() => setVista(m.id)}>
-              {m.texto}{!m.listo && <span className="badge text-bg-light border ms-1">próximo</span>}
-              {m.id === "usuarios" && pendientes > 0 && <span className="badge text-bg-warning ms-1" title="Cuentas pendientes de aprobación">{pendientes}</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      {aviso && <div className="alert alert-success alert-dismissible" role="status">{aviso}<button className="btn-close" aria-label="Cerrar" onClick={() => setAviso("")} /></div>}
-
-      {avisoCobro && <Alerta tipo={avisoCobro.tipo} onCerrar={() => setAvisoCobro(null)}>{avisoCobro.texto}</Alerta>}
-
-      {vista === "reportes" && sesion.es_admin ? (
-        <Reportes />
-      ) : vista === "panel" ? (
-        <PanelDia onVerCuenta={setCuentaId} onCambio={refrescar} />
-      ) : vista === "auditoria" && sesion.es_admin ? (
-        <Auditoria />
-      ) : vista === "caja" ? (
-        <Caja esAdmin={sesion.es_admin} />
-      ) : vista === "reservas" ? (
-        <Reservas esAdmin={sesion.es_admin} onCambio={refrescar} onVerCuenta={setCuentaId} />
-      ) : vista === "huespedes" ? (
-        <Huespedes esAdmin={sesion.es_admin} />
-      ) : vista === "habitaciones" ? (
-        <Habitaciones esAdmin={sesion.es_admin} onCambio={refrescar} />
-      ) : vista === "usuarios" && sesion.es_admin ? (
-        <Usuarios usuarioActual={sesion.usuario} onCambio={() => setTickPend((n) => n + 1)} />
-      ) : vista !== "calendario" ? (
-        <div className="alert alert-info">Elija una opción del menú.</div>
-      ) : (
-        <>
-          {errCal && <div className="alert alert-danger" role="alert">No se pudo cargar el calendario: {errCal}</div>}
-          <div className="row g-3">
-            <div className="col-lg-8">
-              <Calendario inicio={inicio} datos={cal} seleccion={seleccion} onElegirDia={elegirDia} onMover={mover} cargando={cargando} />
-            </div>
-            <div className="col-lg-4">
-              <PanelDisponibilidad seleccion={seleccion} huespedes={huespedes} setHuespedes={setHuespedes} setFecha={setFecha}
-                disp={disp} error={errDisp} cargando={cargando} actualizado={actualizado} onRefrescar={refrescar}
-                habitacionSugerida={habSugerida} onReservar={(h) => setReservando(h)} />
-            </div>
-          </div>
-        </>
-      )}
-
-      {cuentaId && <PanelCuenta reservaId={cuentaId} esAdmin={sesion.es_admin} onCerrar={() => setCuentaId(null)} onCambio={refrescar} />}
-
-      {reservando && (
-        <FormularioReserva habitacion={reservando} desde={seleccion.desde} hasta={seleccion.hasta} noches={nNoches} huespedes={huespedes}
-          onCerrar={() => setReservando(null)} onConflicto={refrescar}
-          onCreada={(r) => { setReservando(null); setSeleccion({ desde: null, hasta: null }); setHabSugerida(null); refrescar(); setAviso(`Reserva ${r.codigo_reserva} creada (${r.estado_reserva.toLowerCase()}).`); }} />
-      )}
-    </>
+    <Routes>
+      <Route
+        path="/app/*"
+        element={(
+          <RutaPersonal sesion={sesion}>
+            <Suspense fallback={<Cargando texto="Cargando el panel…" />}>
+              <AdminApp sesion={sesion} />
+            </Suspense>
+          </RutaPersonal>
+        )}
+      />
+      <Route element={<PublicoLayout />}>
+        <Route index element={<Inicio />} />
+        <Route path="habitaciones" element={<Habitaciones />} />
+        <Route path="reservar" element={<Reservar />} />
+        <Route path="nosotros" element={<Nosotros />} />
+        <Route path="historia" element={<Historia />} />
+        <Route path="ubicacion" element={<Ubicacion />} />
+        <Route path="contacto" element={<Contacto />} />
+        <Route path="*" element={<NoEncontrada />} />
+      </Route>
+    </Routes>
   );
 }

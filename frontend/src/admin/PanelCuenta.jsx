@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { api } from "./api.js";
+import { api } from "../api.js";
 import { Alerta, Cargando } from "./crud.jsx";
 import { FormularioAbrirCaja } from "./Caja.jsx";
 import { DialogoAnular, DialogoCobroOnline, DialogoPago, DialogoReembolso } from "./DialogosCobro.jsx";
-import { dinero, fechaHora } from "./formatos.js";
-import { larga } from "./fechas.js";
+import { dinero, fechaHora } from "../formatos.js";
+import { larga } from "../fechas.js";
 
 const NOMBRE_METODO = { EFECTIVO: "Efectivo", TRANSFERENCIA: "Transferencia", TARJETA: "Tarjeta" };
 const NOMBRE_PAGO = { PAGADO: "Pagado", PENDIENTE: "Pendiente", ANULADO: "Anulado", FALLIDO: "Fallido" };

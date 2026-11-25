@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { api } from "./api.js";
+import { api } from "../api.js";
 import { Alerta, Cargando, Modal, useEnvio } from "./crud.jsx";
-import { larga } from "./fechas.js";
-import { dinero, fechaHora } from "./formatos.js";
+import { larga } from "../fechas.js";
+import { dinero, fechaHora } from "../formatos.js";
 
 // Recepción (CU-03): Panel del día, check-in con firma y check-out.
 // El servidor valida los requisitos (consentimiento, documento, escaneo, firma y fecha de llegada) y la

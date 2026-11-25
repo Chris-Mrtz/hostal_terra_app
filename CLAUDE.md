@@ -13,7 +13,7 @@ docstrings, mensajes de validación y comentarios.
 Restricciones de diseño explícitas del proyecto (ver cabecera de `models.py`):
 - Esquema 100% relacional en 3FN: **no usar `JSONField`, `FileField` ni `ImageField`**. Los
   archivos (escaneos de documentos, firmas, fotos de servicios) se guardan **cifrados en la BD**
-  como `BinaryField` (`ArchivoBinario` → `DocumentoHuesped`, `FotoServicio`). Por eso no hay
+  como `BinaryField` (`ArchivoBinario` → `DocumentoHuesped`, `FotoServicio`, `FotoHabitacion`). Por eso no hay
   `MEDIA_ROOT`, y no se pierden archivos en el disco efímero de Render.
 - Cumplimiento de las leyes chilenas N° 19.628 y N° 21.719 (protección de datos personales):
   el número de documento del huésped se cifra (AES-256-GCM) y nunca se guarda en texto plano;
@@ -52,8 +52,8 @@ hostal_terra_app/
 │   ├── forms.py, signals.py, admin.py, apps.py
 │   ├── management/commands/  # cargar_demo, sincronizar_booking
 │   └── migrations/           # 0001 a 0004 (0004 = merge)
-├── templates/                # base.html, registration/, gestion/ (spa.html, portal.html)
-├── frontend/                 # SPA React + Vite (código fuente)
+├── templates/                # base.html, registration/, gestion/ (spa.html, publico.html, portal.html)
+├── frontend/                 # React + Vite (src/admin = panel, src/publico = sitio público)
 └── static/app/               # build de React, VERSIONADO en git
 ```
 
@@ -126,6 +126,10 @@ Clases base abstractas que marcan el comportamiento de persistencia:
 - `RegistroInmutable`: para tablas de trazabilidad (`LogSincronizacion`, `BitacoraAuditoria`);
   `save()` solo permite INSERT (lanza `PermissionDenied` en UPDATE) y `delete()` siempre falla.
 - `ArchivoBinario`: contenido cifrado en `BinaryField` (`DocumentoHuesped`, `FotoServicio`).
+- `FotoHabitacion` (también `ArchivoBinario`, pública y sin cifrar): fotos del sitio web. `cargar()` valida por contenido y
+  guarda un JPEG de ≤1600 px sin EXIF/GPS; máximo 12 por habitación; la de menor `orden` es la principal. Se gestionan
+  desde `HabitacionViewSet` (acciones `fotos`, `borrar_foto`, `foto_principal`; solo ADMIN) y se sirven en
+  `/api/publico/fotos-habitaciones/<id>/` (`?w=480|960` = variante reducida; ETag y caché de 1 día).
 
 Entidades principales:
 - `Huesped`: el documento de identidad se cifra con `seguridad.cifrar()` (AES-256-GCM, no
@@ -154,15 +158,23 @@ Entidades principales:
   intentos fallidos por IP+usuario, usando el caché en BD), `LogoutHostalView` (solo POST),
   `RegistroView` (registro público de personal: la cuenta nace `is_active=False` y la
   administradora la aprueba; límite de registros por IP), `SpaView` (`LoginRequiredMixin`,
-  entrega `datos_sesion` con nombre y rol a `spa.html`), `PortalView` (portal público del
-  huésped por enlace firmado).
+  entrega `datos_sesion` con nombre y rol a `spa.html`), `PublicoView` (sitio web público,
+  `publico.html`, sin sesión ni datos de usuario; es también el comodín de `urls.py` para las rutas de React
+  Router) y `PortalView` (portal público del huésped por enlace firmado).
 - **API REST** (`api.py`, DRF, bajo `/api/`): un `ModelViewSet` por recurso
   (habitaciones, huespedes, documentos, reservas, pagos, servicios, consumos, usuarios) más
   vistas de solo lectura (sincronizacion, auditoria) y `APIView` para `sesion`,
   `disponibilidad`, `calendario`, `reportes` (+ `reportes/exportar/` CSV/PDF), `panel-dia`,
   `portal/<token>/...` y `booking/webhook/` (firmado con HMAC). Autenticación por sesión de
   Django (cookie HttpOnly + CSRF), paginación de 25 y throttling por tipo (anon, user, portal,
-  webhook).
+  webhook, publico, publico_reserva).
+- **API pública del sitio** (`api_publico.py`, bajo `/api/publico/`, sin sesión): `habitaciones/`,
+  `disponibilidad/` y `reservas/`. Nunca expone códigos de otras reservas ni estado de limpieza. La reserva web
+  se crea con `Reserva.save()` (única fuente de la regla anti-overbooking; no la dupliques), queda PENDIENTE
+  con canal WEB, y un choque responde 409 con un mensaje genérico (el texto original trae datos de otra
+  reserva). Límites: 30 noches, 18 meses de anticipación, 3 pendientes por correo. Nacionalidad = país de `paises.py` (ChoiceField; los
+  nombres deben pasar `validar_nombre`, hay prueba). Documento obligatorio: `seguridad.normalizar_documento` + `asignar_documento`;
+  si su hash ya existe, se guarda al huésped SIN documento (no se vincula ni se revela, como `aplicar_preregistro`).
 - `BorradoControladoMixin` centraliza el borrado: valida reglas, responde 409 (`Conflicto`) si
   hay registros asociados (`ProtectedError`/`RestrictedError`) y audita. Reutilízalo en
   recursos nuevos.
@@ -188,8 +200,12 @@ barras de Bootstrap y tablas.
 
 ### Frontend (`frontend/src/`)
 
-SPA React 18 + Vite + Bootstrap, servida desde `/app/` por Django (`SpaView`) y compilada a
-`static/app/` con nombres fijos. Pantallas: calendario, disponibilidad, formulario de reserva,
+App React 18 + Vite + Bootstrap + React Router, compilada a `static/app/` con nombres fijos. `App.jsx` solo
+reparte rutas: `/app/*` es el panel (`admin/AdminApp.jsx`, carga diferida; la sección activa sale de la URL) y el
+resto es el sitio público (`publico/`: Inicio, Habitaciones, Reservar, Nosotros, Historia, Ubicación, Contacto).
+Django decide la plantilla (`spa.html` con sesión en `/app/`, `publico.html` sin sesión en el resto) y el servidor
+es quien protege: ocultar rutas en React no es seguridad. Textos y contacto del sitio: `publico/contenido.js`.
+Estilos del sitio bajo `.tp` (`publico/publico.css`) para no afectar al panel. Pantallas del panel: calendario, disponibilidad, formulario de reserva,
 reservas, huéspedes, habitaciones (CRUD completos), caja, panel del día, reportes, usuarios y
 auditoría (reportes, usuarios y auditoría, solo ADMIN). El menú se arma según el rol, y `api.js` centraliza
 las llamadas a `/api/` (acepta `FormData` para archivos). El panel del día y los diálogos de check-in

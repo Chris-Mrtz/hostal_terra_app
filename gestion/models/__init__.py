@@ -67,7 +67,7 @@ from .base import (
     ValidaAlGuardar,
 )
 from .usuarios import PerfilUsuario
-from .alojamiento import Habitacion
+from .alojamiento import FotoHabitacion, Habitacion
 from .huespedes import Huesped
 from .reservas import Reserva, _notificar_observadores
 from .documentos import DocumentoHuesped
@@ -117,6 +117,7 @@ __all__ = [
     "ArchivoBinario",
     "PerfilUsuario",
     "Habitacion",
+    "FotoHabitacion",
     "Huesped",
     "Reserva",
     "DocumentoHuesped",

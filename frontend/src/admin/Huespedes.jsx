@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { api } from "./api.js";
+import { api } from "../api.js";
 import { Alerta, Cargando, Casilla, Entrada, Modal, Paginacion, Selector, useDebounce, useEnvio, useListado } from "./crud.jsx";
-import { larga } from "./fechas.js";
-import { errorRut, formatearRut } from "./rut.js";
+import { larga } from "../fechas.js";
+import { errorRut, formatearRut } from "../rut.js";
 
 const TIPOS = [["RUT", "RUT"], ["PASAPORTE", "Pasaporte"], ["DNI", "DNI"]];
 const VACIO = { nombres: "", apellidos: "", tipo_documento: "RUT", numero_documento: "", fec_vencimiento_doc: "", nacionalidad: "Chilena", email: "", telefono: "", consentimiento_ley: false };

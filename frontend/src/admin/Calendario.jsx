@@ -1,5 +1,5 @@
 import React from "react";
-import { aFecha, corta, diaSemana, hoyISO, sumarDias } from "./fechas.js";
+import { aFecha, corta, diaSemana, hoyISO, sumarDias } from "../fechas.js";
 
 export const DIAS_VENTANA = 14;
 const ETIQUETA = { BOOKING: "B", DIRECTA: "D", WEB: "W" };
