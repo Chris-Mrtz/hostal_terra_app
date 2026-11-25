@@ -8,6 +8,9 @@ export default defineConfig({
   build: {
     outDir: "../static/app",
     emptyOutDir: true,
+    // Un solo app.css (Bootstrap + panel + sitio público): las plantillas de Django enlazan ese único archivo,
+    // aunque el panel se cargue como paquete aparte (import dinámico).
+    cssCodeSplit: false,
     rollupOptions: {
       output: { entryFileNames: "app.js", chunkFileNames: "app-[name].js", assetFileNames: "app[extname]" },
     },

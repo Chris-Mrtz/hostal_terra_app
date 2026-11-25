@@ -1,0 +1,56 @@
+{
+ "abiertas": [
+  {
+   "id": 2,
+   "moneda": "USD",
+   "estado": "ABIERTA",
+   "usuario_apertura": "recep",
+   "usuario_cierre": null,
+   "fecha_apertura": "2026-11-15T22:02:58.898297-03:00",
+   "fecha_cierre": null,
+   "fondo_inicial": "0.00",
+   "efectivo_esperado": null,
+   "efectivo_contado": null,
+   "diferencia": null,
+   "observaciones": "",
+   "resumen": {
+    "moneda": "USD",
+    "estado": "ABIERTA",
+    "fondo_inicial": "0.00",
+    "cobros_efectivo": "20",
+    "cantidad_cobros": 1,
+    "reembolsos_efectivo": "0",
+    "efectivo_esperado": "20.00",
+    "efectivo_contado": null,
+    "diferencia": null
+   }
+  }
+ ],
+ "recientes": [
+  {
+   "id": 1,
+   "moneda": "CLP",
+   "estado": "CERRADA",
+   "usuario_apertura": "recep",
+   "usuario_cierre": "recep",
+   "fecha_apertura": "2026-11-15T22:02:58.892825-03:00",
+   "fecha_cierre": "2026-11-15T22:02:59.035195-03:00",
+   "fondo_inicial": "10000.00",
+   "efectivo_esperado": "25000.00",
+   "efectivo_contado": "24500.00",
+   "diferencia": "-500.00",
+   "observaciones": "",
+   "resumen": {
+    "moneda": "CLP",
+    "estado": "CERRADA",
+    "fondo_inicial": "10000.00",
+    "cobros_efectivo": "15000",
+    "cantidad_cobros": 1,
+    "reembolsos_efectivo": "0",
+    "efectivo_esperado": "25000.00",
+    "efectivo_contado": "24500.00",
+    "diferencia": "-500.00"
+   }
+  }
+ ]
+}

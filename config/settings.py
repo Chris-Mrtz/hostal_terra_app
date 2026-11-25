@@ -202,6 +202,9 @@ REST_FRAMEWORK = {
         "anon": "600/hour",
         "user": "3000/hour",
         "portal": "30/minute",   # portal del huésped (enlace firmado)
+        "publico": "120/minute",        # sitio web: catálogo y disponibilidad (solo lectura)
+        "publico_fotos": "600/minute",  # sitio web: imágenes (cada página carga varias)
+        "publico_reserva": "10/hour",   # sitio web: solicitudes de reserva (evita bloquear fechas con spam)
         "webhook": "120/minute",  # avisos de Booking.com
     },
     "NUM_PROXIES": NUM_PROXIES or None,
@@ -250,3 +253,16 @@ CAJA_OBLIGATORIA = False              # True exige caja abierta para cobrar efec
 TBK_AMBIENTE = "integracion"          # "produccion" cuando el cliente tenga contrato
 TBK_COMMERCE_CODE = ""                # obligatorios solo en producción
 TBK_API_KEY = ""
+
+PORTAL_BASE_URL = config("PORTAL_BASE_URL", default="http://127.0.0.1:8000" if DEBUG else "")
+CHECKIN_DIAS_ANTICIPACION = 3                   # desde cuántos días antes se envía el enlace
+CHECKIN_FIRMA_EN_PORTAL = False                 # True: el huésped firma en el formulario; False: firma en recepción
+NOMBRE_ESTABLECIMIENTO = "Hostal Terra"
+CONTACTO_PRIVACIDAD = "recepcion@tu-dominio.cl"
+EMAIL_BACKEND = config("EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend")
+EMAIL_HOST = config("EMAIL_HOST", default="localhost")
+EMAIL_PORT = config("EMAIL_PORT", default=587, cast=int)
+EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=True, cast=bool)
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="Hostal Terra <no-responder@localhost>")

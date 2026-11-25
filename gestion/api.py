@@ -15,7 +15,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef, Prefetch, ProtectedError, Q, RestrictedError
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, ProtectedError, Q, RestrictedError
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -32,12 +32,14 @@ from rest_framework.views import exception_handler as manejador_drf
 from . import reportes, seguridad, services, services_cobros
 from .models import (
     BitacoraAuditoria,
+    CheckinDigital,
     ConsumoServicio,
     DocumentoHuesped,
     EstadoConsumo,
     EstadoPago,
     ESTADOS_ACTIVOS,
     EstadoReserva,
+    FotoHabitacion,
     FotoServicio,
     Habitacion,
     Huesped,
@@ -57,6 +59,7 @@ from .serializers import (
     ConsumoServicioSerializer,
     DocumentoHuespedSerializer,
     EstadoLimpiezaSerializer,
+    FotoHabitacionSerializer,
     FotoServicioSerializer,
     HabitacionSerializer,
     HuespedSerializer,
@@ -331,7 +334,7 @@ class ReporteExportarView(APIView):
 # Habitaciones
 # ---------------------------------------------------------------------------
 class HabitacionViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets.ModelViewSet):
-    queryset = Habitacion.objects.all()
+    queryset = Habitacion.objects.prefetch_related(Prefetch("fotos", queryset=FotoHabitacion.objects.defer("contenido")))
     serializer_class = HabitacionSerializer
     permisos_por_accion = {
         "list": [EsPersonal], "retrieve": [EsPersonal], "estado_limpieza": [EsPersonal], "*": [EsAdmin],
@@ -348,6 +351,41 @@ class HabitacionViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets
         habitacion.estado_limpieza = datos.validated_data["estado_limpieza"]
         habitacion.save(update_fields=["estado_limpieza"])
         return Response(HabitacionSerializer(habitacion).data)
+
+    # --- Fotos del sitio público (solo ADMIN: cae en el permiso "*") ---------------------------------
+    @action(detail=True, methods=["post"], serializer_class=FotoHabitacionSerializer)
+    def fotos(self, request, pk=None):
+        habitacion = self.get_object()
+        datos = FotoHabitacionSerializer(data=request.data, context={"request": request, "habitacion": habitacion})
+        datos.is_valid(raise_exception=True)
+        foto = datos.save()
+        services.auditar(request.user, "SUBIR_FOTO_HABITACION", foto)
+        return Response(FotoHabitacionSerializer(foto, context={"request": request}).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["delete"], url_path=r"fotos/(?P<foto_id>\d+)")
+    def borrar_foto(self, request, pk=None, foto_id=None):
+        foto = get_object_or_404(FotoHabitacion.objects.defer("contenido"), pk=foto_id, habitacion_id=pk)
+        services.auditar(request.user, "BORRAR_FOTO_HABITACION", foto)
+        foto.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["post"], url_path=r"fotos/(?P<foto_id>\d+)/principal")
+    def foto_principal(self, request, pk=None, foto_id=None):
+        """Deja la foto elegida en primer lugar (la que se ve en el sitio y en la lista de reservas)."""
+        habitacion = self.get_object()
+        with transaction.atomic():
+            fotos = list(FotoHabitacion.objects.defer("contenido").filter(habitacion=habitacion).order_by("orden", "id"))
+            elegida = next((f for f in fotos if f.pk == int(foto_id)), None)
+            if elegida is None:
+                raise Http404
+            nuevo_orden = [elegida] + [f for f in fotos if f.pk != elegida.pk]
+            # Dos pasos para no chocar con la restricción de orden único (habitación, orden).
+            FotoHabitacion.objects.filter(habitacion=habitacion).update(orden=F("orden") + 1000)
+            for posicion, foto in enumerate(nuevo_orden):
+                FotoHabitacion.objects.filter(pk=foto.pk).update(orden=posicion)
+        services.auditar(request.user, "FOTO_PRINCIPAL_HABITACION", elegida)
+        habitacion = self.get_queryset().get(pk=habitacion.pk)
+        return Response(HabitacionSerializer(habitacion, context={"request": request}).data)
 
 
 # ---------------------------------------------------------------------------
@@ -450,6 +488,11 @@ class ReservaViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets.Mo
         if self.action == "checkin":
             return CheckinSerializer
         return ReservaSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().annotate(
+            checkin_digital_completo=Exists(CheckinDigital.objects.filter(reserva=OuterRef("pk")))
+        )
 
     def perform_create(self, serializer):
         services.auditar(self.request.user, "CREAR_RESERVA", serializer.save())
@@ -727,6 +770,8 @@ class PortalBaseView(APIView):
 class PortalResumenView(PortalBaseView):
     def get(self, request, token):
         r = self.reserva(token)
+        from . import services_checkin
+
         return Response({
             "codigo_reserva": r.codigo_reserva,
             "huesped": r.huesped.nombres,
@@ -735,6 +780,14 @@ class PortalResumenView(PortalBaseView):
             "fecha_fin": r.fecha_fin,
             "preregistro_abierto": r.estado_reserva in (EstadoReserva.PENDIENTE, EstadoReserva.CONFIRMADA),
             "preregistro_completo": r.huesped.consentimiento_ley and r.huesped.tiene_documento,
+            "checkin_digital_completo": CheckinDigital.objects.filter(reserva=r).exists(),
+            "pide_firma": services_checkin.firma_en_portal(),
+            "nombres": r.huesped.nombres,
+            "apellidos": r.huesped.apellidos,
+            "nacionalidad": r.huesped.nacionalidad,
+            "consentimiento": services_checkin.texto_consentimiento(),
+            "archivo_max_mb": settings.ARCHIVO_MAX_BYTES // (1024 * 1024),
+            "establecimiento": services_checkin.nombre_establecimiento(),
         })
 
 

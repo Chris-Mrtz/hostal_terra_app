@@ -1,0 +1,8 @@
+{
+ "estado": 400,
+ "cuerpo": {
+  "consentimiento": [
+   "Debe aceptar el consentimiento informado para continuar."
+  ]
+ }
+}

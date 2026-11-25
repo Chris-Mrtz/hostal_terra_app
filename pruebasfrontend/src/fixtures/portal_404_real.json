@@ -1,0 +1,6 @@
+{
+ "estado": 404,
+ "cuerpo": {
+  "detail": "El enlace no es válido."
+ }
+}

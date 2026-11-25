@@ -1,0 +1,32 @@
+{
+ "completado": true,
+ "completado_en": "2026-11-19T23:44:19.803935Z",
+ "hora_llegada_estimada": "15:30:00",
+ "firma_incluida": false,
+ "requisitos_pendientes": [
+  "firma"
+ ],
+ "pide_firma": false,
+ "destinatario": "a***@correo.cl",
+ "puede_enviar": false,
+ "razon_no_enviable": "El huésped ya completó el check-in digital.",
+ "dias_anticipacion": 3,
+ "envios": [
+  {
+   "fecha_hora": "2026-11-19T23:44:19.753909Z",
+   "motivo": "MANUAL",
+   "estado": "ENVIADO",
+   "destinatario": "a***@correo.cl",
+   "usuario": "recep",
+   "detalle_error": ""
+  },
+  {
+   "fecha_hora": "2026-11-19T23:44:19.730182Z",
+   "motivo": "AUTOMATICO",
+   "estado": "ENVIADO",
+   "destinatario": "a***@correo.cl",
+   "usuario": null,
+   "detalle_error": ""
+  }
+ ]
+}

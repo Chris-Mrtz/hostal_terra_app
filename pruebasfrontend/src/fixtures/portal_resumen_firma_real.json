@@ -1,0 +1,21 @@
+{
+ "codigo_reserva": "HT-847272CC",
+ "huesped": "Ana María",
+ "habitacion": "1",
+ "fecha_inicio": "2026-11-21",
+ "fecha_fin": "2026-11-23",
+ "preregistro_abierto": true,
+ "preregistro_completo": false,
+ "checkin_digital_completo": false,
+ "pide_firma": true,
+ "nombres": "Ana María",
+ "apellidos": "Pérez Soto",
+ "nacionalidad": "Chilena",
+ "consentimiento": {
+  "version": "2026-1",
+  "es": "Hostal Terra tratará sus datos personales (nombre, contacto, documento de identidad y, si corresponde, su firma) para gestionar su reserva y alojamiento y cumplir las obligaciones legales de registro de huéspedes. No se usarán para otros fines. Se conservarán hasta 365 días después de su estadía y luego se eliminarán o anonimizarán. Puede solicitar acceso, rectificación, supresión u oposición escribiendo a recepción del establecimiento. Este tratamiento se rige por las Leyes N° 19.628 y N° 21.719.",
+  "en": "Hostal Terra will process your personal data (name, contact details, identity document and, where applicable, your signature) to manage your booking and stay and to meet the legal obligations to register guests. It will not be used for any other purpose. It will be kept for up to 365 days after your stay and then deleted or anonymised. You may request access, correction, deletion or objection by writing to recepción del establecimiento. This processing is governed by Chilean Laws No. 19,628 and No. 21,719."
+ },
+ "archivo_max_mb": 5,
+ "establecimiento": "Hostal Terra"
+}

@@ -1,0 +1,81 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { HOSTAL } from "./contenido.js";
+
+const ENLACES = [
+  { a: "/", texto: "Inicio", fin: true },
+  { a: "/habitaciones", texto: "Habitaciones" },
+  { a: "/nosotros", texto: "Nosotros" },
+  { a: "/historia", texto: "Historia" },
+  { a: "/ubicacion", texto: "Ubicación" },
+  { a: "/contacto", texto: "Contacto" },
+];
+
+// Marco del sitio público: cabecera, contenido (Outlet) y pie.
+export default function PublicoLayout() {
+  const { pathname } = useLocation();
+  const [menu, setMenu] = useState(false);
+  const principal = useRef(null);
+  const primera = useRef(true);
+
+  // Al cambiar de página: vuelve arriba y mueve el foco al contenido (teclado y lectores de pantalla).
+  useEffect(() => {
+    setMenu(false);
+    if (primera.current) { primera.current = false; return; }
+    window.scrollTo(0, 0);
+    principal.current?.focus({ preventScroll: true });
+  }, [pathname]);
+
+  return (
+    <>
+      <a className="tp-saltar" href="#contenido">Saltar al contenido</a>
+      <header className="tp-cab tp-oscuro">
+        <div className="tp-ancho">
+          <Link to="/" className="tp-marca">{HOSTAL.nombre}</Link>
+          <button type="button" className="tp-menu-btn" aria-expanded={menu} aria-controls="tp-nav" onClick={() => setMenu((m) => !m)}>
+            {menu ? "Cerrar" : "Menú"}
+          </button>
+          <nav id="tp-nav" className={`tp-nav ${menu ? "abierto" : ""}`} aria-label="Principal">
+            {ENLACES.map((e) => <NavLink key={e.a} to={e.a} end={e.fin}>{e.texto}</NavLink>)}
+            <Link to="/reservar" className="tp-btn tp-btn-pampa">Reservar</Link>
+          </nav>
+        </div>
+      </header>
+
+      <main id="contenido" ref={principal} tabIndex={-1} style={{ outline: "none" }}>
+        <Outlet />
+      </main>
+
+      <footer className="tp-pie tp-oscuro">
+        <div className="tp-ancho">
+          <div>
+            <section>
+              <h2>{HOSTAL.nombre}</h2>
+              <p>Habitaciones con baño privado en {HOSTAL.ciudad}.</p>
+            </section>
+            <nav aria-label="Secundaria">
+              <h2>El sitio</h2>
+              <ul>
+                {ENLACES.slice(1).map((e) => <li key={e.a}><Link to={e.a}>{e.texto}</Link></li>)}
+                <li><Link to="/reservar">Reservar</Link></li>
+              </ul>
+            </nav>
+            <section>
+              <h2>Contacto</h2>
+              <ul>
+                {HOSTAL.direccion && <li>{HOSTAL.direccion}</li>}
+                {HOSTAL.telefono && <li><a href={`tel:${HOSTAL.telefono.replace(/[^+\d]/g, "")}`}>{HOSTAL.telefono}</a></li>}
+                {HOSTAL.email && <li><a href={`mailto:${HOSTAL.email}`}>{HOSTAL.email}</a></li>}
+                {!HOSTAL.direccion && !HOSTAL.telefono && !HOSTAL.email && <li><Link to="/contacto">Cómo contactarnos</Link></li>}
+              </ul>
+            </section>
+          </div>
+          <p className="tp-legal">
+            © {new Date().getFullYear()} {HOSTAL.nombre}. {/* El panel es una página aparte (otra plantilla de Django): enlace normal, no del router. */}
+            <a href="/app/">Acceso del personal</a>
+          </p>
+        </div>
+      </footer>
+    </>
+  );
+}

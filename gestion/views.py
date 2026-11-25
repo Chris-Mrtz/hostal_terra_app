@@ -5,6 +5,7 @@ Vistas de Django (CBV) y navegación de la SPA (React) del hostal.:
 - SpaView: carga React (PASO 3) con LoginRequiredMixin y entrega el usuario y su rol
   (contexto de sesión: el menú se arma según el rol).
 - PortalView: página pública del portal del huésped (enlace firmado).
+- PublicoView: sitio web público; carga la misma app React pero sin sesión (rutas públicas).
 """
 import hashlib
 
@@ -15,7 +16,7 @@ from django.contrib import messages
 from django.core.cache import cache
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
-from django.views.generic import CreateView, RedirectView, TemplateView
+from django.views.generic import CreateView, TemplateView
 
 from . import seguridad
 from .forms import RegistroForm
@@ -108,8 +109,10 @@ class RegistroView(CreateView):
         return redirect(self.success_url)
 
 
-class InicioView(RedirectView):
-    pattern_name = "app"
+class PublicoView(TemplateView):
+    """Sitio web público (landing, habitaciones, reservas). Sin sesión: no entrega datos del usuario."""
+
+    template_name = "gestion/publico.html"
 
 
 class SpaView(LoginRequiredMixin, TemplateView):
@@ -138,4 +141,15 @@ class PortalView(TemplateView):
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
         contexto["datos_portal"] = {"token": kwargs["token"]}
+        return contexto
+
+
+class PortalSinEnlaceView(TemplateView):
+    """Explica cómo acceder al portal cuando se abre sin el enlace personal."""
+
+    template_name = "gestion/portal.html"
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["datos_portal"] = {"token": ""}
         return contexto
