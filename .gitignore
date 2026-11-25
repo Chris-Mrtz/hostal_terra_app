@@ -7,3 +7,7 @@ staticfiles/
 .venv/
 venv/
 .~lock.*#
+
+# Artefactos locales
+.coverage
+docs/hostal_terra_evaluacion.pptx

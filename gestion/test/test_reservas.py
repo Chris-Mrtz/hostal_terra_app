@@ -13,7 +13,7 @@ from django.utils import timezone
 from PIL import Image
 
 from ..models import (
-    DocumentoHuesped, EstadoReserva, Habitacion, Huesped, LogSincronizacion, Reserva, TipoArchivoHuesped,
+    DocumentoHuesped, EstadoLimpieza, EstadoReserva, Habitacion, Huesped, LogSincronizacion, Reserva, TipoArchivoHuesped,
 )
 from ..services import realizar_checkin, realizar_checkout
 
@@ -161,6 +161,21 @@ class CheckinCheckoutTests(BaseReserva):
         h.refresh_from_db()
         self.assertEqual(r.estado_reserva, EstadoReserva.CHECKOUT)
         self.assertGreaterEqual(h.fecha_retencion_max, timezone.localdate() + timedelta(days=365))
+
+    def test_checkout_deja_la_habitacion_sucia(self):
+        r = self.reservar(desde=-10, noches=2, huesped=huesped_completo())
+        realizar_checkin(r, png(), None)
+        realizar_checkout(Reserva.objects.get(pk=r.pk), None)
+        r.habitacion.refresh_from_db()
+        self.assertEqual(r.habitacion.estado_limpieza, EstadoLimpieza.SUCIA)
+
+    def test_checkout_no_pisa_el_mantenimiento(self):
+        r = self.reservar(desde=-10, noches=2, huesped=huesped_completo())
+        realizar_checkin(r, png(), None)
+        Habitacion.objects.filter(pk=r.habitacion_id).update(estado_limpieza=EstadoLimpieza.MANTENIMIENTO)
+        realizar_checkout(Reserva.objects.get(pk=r.pk), None)
+        r.habitacion.refresh_from_db()
+        self.assertEqual(r.habitacion.estado_limpieza, EstadoLimpieza.MANTENIMIENTO)
 
     def test_checkout_sin_checkin(self):
         r = self.reservar()
