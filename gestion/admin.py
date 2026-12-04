@@ -20,6 +20,7 @@ from .models import (
     Reserva,
     ServicioSecundario,
 )
+from .paises import PAISES
 
 User = get_user_model()
 
@@ -51,6 +52,10 @@ class HabitacionAdmin(admin.ModelAdmin):
 
 # --- Huéspedes (documento en claro solo en el formulario; se guarda cifrado) ----
 class HuespedAdminForm(forms.ModelForm):
+    nacionalidad = forms.ChoiceField(
+        label="Nacionalidad",
+        choices=[("", "Elija un país"), *((pais, pais) for pais in PAISES)],
+    )
     numero_documento = forms.CharField(
         label="N° de documento",
         max_length=30,
@@ -62,6 +67,15 @@ class HuespedAdminForm(forms.ModelForm):
     class Meta:
         model = Huesped
         exclude = ("num_documento_cifrado",)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        nacionalidad_actual = self.instance.nacionalidad
+        if nacionalidad_actual and nacionalidad_actual not in PAISES:
+            self.fields["nacionalidad"].choices = [
+                *self.fields["nacionalidad"].choices,
+                (nacionalidad_actual, f"{nacionalidad_actual} (actual)"),
+            ]
 
     def clean(self):
         cleaned = super().clean()

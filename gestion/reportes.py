@@ -3,7 +3,7 @@ Reportes de gestión (RF-14, HU-06). Solo ADMIN (RNF-SEG-02).
 
 Regla de agregaciones y anotaciones:
   * aggregate -> la respuesta es UN número del periodo (ingresos, ticket promedio, total de reservas, noches ocupadas).
-  * annotate  -> hay UN valor por grupo (por mes, por categoría, por canal).
+  * annotate  -> hay UN valor por grupo (por mes, categoría, canal o nacionalidad).
 Todo con el ORM (consultas parametrizadas, RNF-SEG-07).
 """
 import csv
@@ -165,6 +165,27 @@ def calcular(desde: date, hasta: date) -> dict:
         for c in CanalOrigen
     ]
 
+    # --- Visitantes por nacionalidad: check-ins reales del periodo ----------------
+    filas_nacionalidad = list(
+        Reserva.objects.filter(
+            estado_reserva__in=(EstadoReserva.CHECKIN, EstadoReserva.CHECKOUT),
+            fecha_checkin__gte=ini,
+            fecha_checkin__lt=fin,
+        )
+        .values("huesped__nacionalidad")
+        .annotate(cantidad=Count("id"))
+        .order_by("-cantidad", "huesped__nacionalidad")
+    )
+    total_visitas = sum(f["cantidad"] for f in filas_nacionalidad)
+    nacionalidades_visitantes = [
+        {
+            "nacionalidad": f["huesped__nacionalidad"],
+            "cantidad": f["cantidad"],
+            "porcentaje": _pct(f["cantidad"], total_visitas),
+        }
+        for f in filas_nacionalidad
+    ]
+
     # --- Cancelaciones y estadía promedio (de las reservas que llegan en el periodo) ----
     canceladas = Reserva.objects.filter(
         estado_reserva=EstadoReserva.CANCELADA, fecha_inicio__gte=desde, fecha_inicio__lte=hasta
@@ -191,6 +212,7 @@ def calcular(desde: date, hasta: date) -> dict:
         "servicios_por_categoria": servicios_categoria,
         "reservas_total": total_reservas,
         "reservas_por_canal": canales,
+        "nacionalidades_visitantes": nacionalidades_visitantes,
         "reservas_canceladas": canceladas,
         "tasa_cancelacion": tasa_cancelacion,
         "estadia_promedio": estadia_promedio,
@@ -253,6 +275,12 @@ def _tablas(reporte: dict, comparado: dict | None, filas_comp: list[dict] | None
                    [[t["etiqueta"], t["desde"], t["hasta"]] + [t["por_canal"][c.value] for c in CanalOrigen] + [t["total"], t["noches_ocupadas"], t["ocupacion_pct"], t["ingresos"], t["cantidad_pagos"]] for t in ev["tramos"]]))
     tablas.append(("Servicios por categoría", ["Categoría", "Total (CLP)"], [[c["etiqueta"], c["total"]] for c in reporte["servicios_por_categoria"]]))
     tablas.append(("Reservas por canal", ["Canal", "Reservas", "%"], [[c["etiqueta"], c["cantidad"], c["porcentaje"]] for c in reporte["reservas_por_canal"]]))
+    visitas = reporte["nacionalidades_visitantes"]
+    tablas.append((
+        "Visitas por nacionalidad (check-in realizado)",
+        ["Nacionalidad", "Visitas", "Porcentaje (%)"],
+        [[v["nacionalidad"], v["cantidad"], v["porcentaje"]] for v in visitas] or [["Sin check-ins en el periodo", 0, 0]],
+    ))
     if filas_comp:
         q = comparado["periodo"]
         tablas.append((f"Comparación con {q['desde']} a {q['hasta']}", ["Indicador", "Periodo actual", "Periodo comparado", "Diferencia", "Variación %"],

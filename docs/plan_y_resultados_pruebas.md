@@ -79,10 +79,12 @@ del proyecto. Su lógica de stock sí se prueba por modelo, API y concurrencia (
 | **CU-04** Cobro y comprobante | `test_cobros.py`, `test_api_cobros.py` | 65 |
 | **CU-05** Servicios secundarios (stock) | `test_servicios.py`, `test_cobros.py` (consumos en la cuenta), Locust `CompetidorStock` | 10 + 1 escenario |
 | **CU-06** Trazabilidad inmutable | `test_seguridad.py` (Inmutable), `test_api_reservas.py` (auditoría en el flujo) | 2 |
+| Reportes de gestión: visitantes por nacionalidad según check-in real | `test_cobros.py` (ReportesTests) | 2 |
 | RNF-SEG Cifrado, blind index, archivos, HMAC, IP, CSV | `test_seguridad.py` | 13 |
 | RNF-SEG Autenticación y RBAC | `test_seguridad.py` (BloqueoLogin), `test_api_reservas.py` (Permisos) | 7 |
 | Portal y check-in digital (enlace firmado, envío automático y rutas públicas) | `test_api_reservas.py` (PortalHuesped), `test_checkin_digital.py` | 6 |
 | Validación de RUT (módulo 11) | `test_rut.py` | 7 |
+| Nacionalidad en formulario Django Admin de huéspedes | `test_admin.py` | 3 |
 | Comandos de gestión (`cargar_demo`, `crear_usuarios_prueba`) | `test_comandos.py` | 2 |
 | Rendimiento y concurrencia (RNF-04) | `tests/carga/locustfile.py` | 3 escenarios |
 

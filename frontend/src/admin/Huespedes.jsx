@@ -3,9 +3,10 @@ import { api } from "../api.js";
 import { Alerta, Cargando, Casilla, Entrada, Modal, Paginacion, Selector, useDebounce, useEnvio, useListado } from "./crud.jsx";
 import { larga } from "../fechas.js";
 import { errorRut, formatearRut } from "../rut.js";
+import { usePaises } from "../publico/usoPublico.js";
 
 const TIPOS = [["RUT", "RUT"], ["PASAPORTE", "Pasaporte"], ["DNI", "DNI"]];
-const VACIO = { nombres: "", apellidos: "", tipo_documento: "RUT", numero_documento: "", fec_vencimiento_doc: "", nacionalidad: "Chilena", email: "", telefono: "", consentimiento_ley: false };
+const VACIO = { nombres: "", apellidos: "", tipo_documento: "RUT", numero_documento: "", fec_vencimiento_doc: "", nacionalidad: "", email: "", telefono: "", consentimiento_ley: false };
 
 // CRUD de huéspedes. El número de documento se envía en texto plano solo al guardar: el servidor lo
 // cifra (AES-256-GCM) y la lista muestra únicamente la versión enmascarada.
@@ -83,6 +84,7 @@ export default function Huespedes({ esAdmin }) {
 
 function FormularioHuesped({ huesped, onCerrar, onGuardado }) {
   const edicion = !!huesped;
+  const { paises, error: errorPaises } = usePaises();
   const [f, setF] = useState(edicion ? {
     ...VACIO, nombres: huesped.nombres, apellidos: huesped.apellidos, tipo_documento: huesped.tipo_documento,
     fec_vencimiento_doc: huesped.fec_vencimiento_doc || "", nacionalidad: huesped.nacionalidad, email: huesped.email,
@@ -93,6 +95,11 @@ function FormularioHuesped({ huesped, onCerrar, onGuardado }) {
   const [docTocado, setDocTocado] = useState(false);
   const errorDoc = f.tipo_documento === "RUT" && f.numero_documento.trim() ? errorRut(f.numero_documento) : "";
   const campo = (k) => (k === "numero_documento" && docTocado && errorDoc) || error?.campos?.[k]?.join(" ");
+  const opcionesNacionalidad = [
+    ["", "Elija un país"],
+    ...paises.map((pais) => [pais, pais]),
+    ...(f.nacionalidad && !paises.includes(f.nacionalidad) ? [[f.nacionalidad, `${f.nacionalidad} (actual)`]] : []),
+  ];
   // En RUT el número se formatea al escribir (12.345.678-5); al cambiar el tipo se vuelve a normalizar.
   const cambiarDoc = (v) => set("numero_documento")(f.tipo_documento === "RUT" ? formatearRut(v) : v);
   const cambiarTipo = (t) => setF((x) => ({ ...x, tipo_documento: t, numero_documento: t === "RUT" ? formatearRut(x.numero_documento) : x.numero_documento }));
@@ -128,7 +135,11 @@ function FormularioHuesped({ huesped, onCerrar, onGuardado }) {
                    ayuda={edicion && huesped.documento_enmascarado ? `Actual: ${huesped.documento_enmascarado}. Déjelo vacío para no cambiarlo.` : "Se guarda cifrado; es opcional hasta el check-in."} />
         </div>
         <div className="col-md-4"><Entrada id="hu-venc" etiqueta="Vencimiento del documento" tipo="date" valor={f.fec_vencimiento_doc} onCambio={set("fec_vencimiento_doc")} error={campo("fec_vencimiento_doc")} /></div>
-        <div className="col-md-6"><Entrada id="hu-nac" etiqueta="Nacionalidad" valor={f.nacionalidad} onCambio={set("nacionalidad")} error={campo("nacionalidad")} maxLength={60} required /></div>
+        <div className="col-md-6">
+          <Selector id="hu-nac" etiqueta="Nacionalidad" valor={f.nacionalidad} onCambio={set("nacionalidad")} opciones={opcionesNacionalidad}
+                   error={campo("nacionalidad")} required disabled={errorPaises || !paises.length} />
+          {errorPaises && <p className="form-text text-danger">No se pudo cargar la lista de países. Recargue la página e intente nuevamente.</p>}
+        </div>
         <div className="col-md-6"><Entrada id="hu-mail" etiqueta="Email" tipo="email" valor={f.email} onCambio={set("email")} error={campo("email")} required /></div>
         <div className="col-md-6"><Entrada id="hu-tel" etiqueta="Teléfono (opcional)" valor={f.telefono} onCambio={set("telefono")} error={campo("telefono")} maxLength={20} /></div>
       </div>
