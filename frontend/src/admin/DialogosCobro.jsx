@@ -131,55 +131,7 @@ export function DialogoPago({ reservaId, saldo, cajas, esAdmin, onCerrar, onGuar
 // ---------------------------------------------------------------------------
 // Cobro online con tarjeta (Webpay Plus): se crea la transacción y se lleva al cliente a pagar
 // ---------------------------------------------------------------------------
-export function DialogoCobroOnline({ reservaId, saldo, pasarela, onCerrar }) {
-  const clave = useRef(nuevaClave());
-  const [monto, setMonto] = useState(saldo > 0 ? Math.round(saldo) : "");
-  const [cobro, setCobro] = useState(null); // respuesta del servidor: {url, token, pago, simulada}
-  const { enviando, error, ejecutar } = useEnvio();
-  const campo = (k) => error?.campos?.[k]?.join(" ");
-  const simulada = cobro ? cobro.simulada : pasarela === "SIMULADA";
 
-  async function enviar(e) {
-    e.preventDefault();
-    if (cobro) { // 2.º paso: llevar al cliente a pagar
-      if (cobro.simulada) window.location.assign(`/pagos/retorno/?${new URLSearchParams({ token_ws: cobro.token })}`);
-      else irAPasarela(cobro.url, cobro.token);
-      return;
-    }
-    await ejecutar(async () => {
-      setCobro(await api(`/api/reservas/${reservaId}/cuenta/cobro-online/`, {
-        metodo: "POST", cuerpo: { monto: Number(monto), clave_idempotencia: clave.current },
-      }));
-    });
-  }
-  const simularAbandono = () =>
-    window.location.assign(`/pagos/retorno/?${new URLSearchParams({ TBK_TOKEN: cobro.token, TBK_ORDEN_COMPRA: "simulada", TBK_ID_SESION: "simulada" })}`);
-
-  return (
-    <Modal titulo="Cobrar con tarjeta (online)" onCerrar={() => onCerrar(!!cobro)} onEnviar={enviar} enviando={enviando}
-           textoEnviar={!cobro ? "Iniciar cobro" : cobro.simulada ? "Simular pago aprobado" : "Ir a pagar"}>
-      {error && <Alerta>{error.texto}</Alerta>}
-      {simulada && <Alerta tipo="info"><strong>Pasarela en modo simulado.</strong> No se cobra dinero real; sirve para probar el flujo.</Alerta>}
-
-      {!cobro ? (
-        <>
-          <p className="small text-secondary">
-            Se abrirá la página de pago de la pasarela en esta ventana. Al terminar volverá a la cuenta de la reserva con el resultado.
-          </p>
-          <Entrada id="co-monto" etiqueta="Monto a cobrar (CLP)" tipo="number" min="1" step="1" valor={monto} onCambio={setMonto}
-                   error={campo("monto") || campo("monto_total")} required autoFocus ayuda={`Saldo pendiente: ${dinero(Math.max(saldo, 0))}. Solo pesos chilenos.`} />
-        </>
-      ) : (
-        <>
-          <Alerta tipo="success">Cobro de {dinero(monto)} iniciado. El pago queda <strong>pendiente</strong> hasta que el cliente complete la operación.</Alerta>
-          {cobro.simulada && (
-            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={simularAbandono}>Simular que el cliente abandona el pago</button>
-          )}
-        </>
-      )}
-    </Modal>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Reembolso (solo administradora)

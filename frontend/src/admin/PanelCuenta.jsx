@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Alerta, Cargando } from "./crud.jsx";
 import { FormularioAbrirCaja } from "./Caja.jsx";
-import { DialogoAnular, DialogoCobroOnline, DialogoPago, DialogoReembolso } from "./DialogosCobro.jsx";
+import { DialogoAnular, DialogoPago, DialogoReembolso } from "./DialogosCobro.jsx";
 import { dinero, fechaHora } from "../formatos.js";
 import { larga } from "../fechas.js";
 
@@ -58,7 +58,7 @@ export default function PanelCuenta({ reservaId, esAdmin, onCerrar, onCambio }) 
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState(null);
-  const [dialogo, setDialogo] = useState(null); // null | {tipo: "pago"|"online"|"anular"|"reembolso"|"caja", ...}
+  const [dialogo, setDialogo] = useState(null); // null | {tipo: "pago"|"anular"|"reembolso"|"caja", ...}
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -128,7 +128,7 @@ export default function PanelCuenta({ reservaId, esAdmin, onCerrar, onCambio }) 
 
                 <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
                   <button className="btn btn-primary" disabled={!datos.puede_cobrar} onClick={() => setDialogo({ tipo: "pago" })}>+ Registrar pago</button>
-                  <button className="btn btn-outline-primary" disabled={!datos.puede_cobrar} onClick={() => setDialogo({ tipo: "online" })}>Cobrar con tarjeta (online)</button>
+
                   <span className="ms-auto small text-secondary" aria-label="Estado de su caja">
                     {Object.keys(datos.cajas).length
                       ? Object.keys(datos.cajas).map((m) => <span key={m} className="badge text-bg-success me-1">Caja {m} abierta</span>)
@@ -227,10 +227,7 @@ export default function PanelCuenta({ reservaId, esAdmin, onCerrar, onCambio }) 
         <DialogoPago reservaId={reservaId} saldo={saldo} cajas={datos.cajas} esAdmin={esAdmin} onCerrar={() => setDialogo(null)}
           onGuardado={(cuenta, texto) => exito(texto, cuenta)} onAbrirCaja={(moneda) => setDialogo({ tipo: "caja", moneda, volverAPago: true })} />
       )}
-      {dialogo?.tipo === "online" && (
-        <DialogoCobroOnline reservaId={reservaId} saldo={saldo} pasarela={datos.pasarela}
-          onCerrar={(huboCobro) => { setDialogo(null); if (huboCobro) recargar(); }} />
-      )}
+
       {dialogo?.tipo === "anular" && <DialogoAnular pago={dialogo.pago} onCerrar={() => setDialogo(null)} onHecho={(t) => exito(t)} />}
       {dialogo?.tipo === "reembolso" && <DialogoReembolso pago={dialogo.pago} onCerrar={() => setDialogo(null)} onHecho={(t) => exito(t)} onActualizar={recargar} />}
       {dialogo?.tipo === "caja" && (
