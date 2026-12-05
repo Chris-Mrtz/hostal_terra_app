@@ -33,7 +33,7 @@ export default defineConfig({
         assetFileNames: "app[extname]",
         // WhiteNoise hashea la entrada; los chunks compartidos evitan que el panel vuelva a cargarla por la ruta original.
         manualChunks(id) {
-          // Los iconos solo los usa el panel: se quedan en su paquete y el sitio público no los descarga.
+          // Cada icono se queda en el paquete que lo usa. El panel y el sitio público no deben compartir iconos.
           if (id.includes("/node_modules/") && !id.includes("/bootstrap-icons/")) return "vendor";
           // usoPublico.js lo usan el sitio público y el panel (lista de países).
           if (["api.js", "fechas.js", "formatos.js", "rut.js", "publico/usoPublico.js"].some((archivo) => id.endsWith(`/src/${archivo}`))) {

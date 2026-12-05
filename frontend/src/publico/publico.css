@@ -74,6 +74,18 @@
 .tp-hero h1 { max-width: 15ch; color: var(--tp-blanco); }
 .tp-hero .tp-bajada { font-size: 1.2rem; max-width: 44ch; color: #d9dfe0; margin-bottom: 2.4rem; }
 .tp-paisaje { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 62%; z-index: 0; pointer-events: none; }
+/* Foto de portada con degradado calafate: con la opacidad mínima (.76) el texto claro mantiene contraste AA incluso sobre blanco. */
+.tp-portada { position: absolute; inset: 0; display: block; z-index: 0; }
+.tp-portada img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tp-portada::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(42, 38, 80, .76), rgba(42, 38, 80, .92)); }
+.tp-hero .tp-desde { font-size: 1.1rem; color: var(--tp-blanco); margin-bottom: 1rem; }
+.tp-desde strong { font: 500 1.9rem/1 var(--tp-display); color: var(--tp-pampa); }
+.tp-confianza { list-style: none; margin: 1.4rem 0 0; padding: .8rem 1rem; display: flex; flex-wrap: wrap; gap: .6rem 1.8rem; max-width: 880px; border-radius: 6px; background: rgba(42, 38, 80, .82); color: var(--tp-escarcha); font-size: .95rem; font-weight: 500; }
+.tp-confianza li { display: flex; align-items: center; gap: .5rem; }
+.tp-confianza .tp-icono { color: var(--tp-pampa); }
+.tp-icono { display: inline-flex; flex: none; }
+.tp-icono svg { width: 1.2em; height: 1.2em; fill: currentColor; }
+@media (max-width: 479px) { .tp-confianza { display: grid; } }
 
 /* Formulario de búsqueda (portada y reservas) */
 .tp-busqueda { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 1rem; align-items: end; background: var(--tp-escarcha); color: var(--tp-calafate); padding: 1.25rem; border-radius: 6px; max-width: 880px; }
@@ -152,8 +164,7 @@
 .tp-contador button:focus-visible { outline-offset: -4px; }
 .tp-contador output { flex: 1; text-align: center; font-weight: 600; padding: 0 .4rem; white-space: nowrap; }
 
-/* Portada con foto propia y fotos del hostal */
-.tp-hero-foto { background-size: cover; background-position: center; }
+/* Fotos del hostal */
 .tp-fotos-hostal { display: grid; gap: .75rem; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 210px; }
 .tp-fotos-hostal figure { margin: 0; border-radius: 6px; overflow: hidden; background: var(--tp-niebla); }
 .tp-fotos-hostal img { width: 100%; height: 100%; object-fit: cover; display: block; }

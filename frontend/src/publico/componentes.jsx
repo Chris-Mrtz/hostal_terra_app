@@ -2,8 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { hoyISO, sumarDias } from "../fechas.js";
 import { conAncho } from "./usoPublico.js";
 
+// Icono decorativo (SVG de Bootstrap Icons importado con ?raw); el texto de al lado da el significado.
+// No importe aquí un icono que también use el panel: el build se corta (ver vite.config.js).
+export function IconoSitio({ svg }) {
+  return <span className="tp-icono" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
 // Horizonte de Última Esperanza: relieve en tres capas, con las torres de la cordillera al fondo. Decorativo (aria-hidden).
-// Se usa cuando la portada no tiene foto propia (HOSTAL.fotoPortada).
+// Se usa cuando la portada no tiene foto.
 export function PaisajeHorizonte() {
   return (
     <svg className="tp-paisaje" viewBox="0 0 1440 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">

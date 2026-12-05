@@ -19,10 +19,24 @@ export const HOSTAL = {
   instagram: "", // EDITAR. URL completa
   // Coordenadas para el mapa. Por defecto, el centro de Puerto Natales: AJUSTAR a la ubicación real del hostal.
   mapa: { lat: -51.7309, lng: -72.4977 },
-  // Foto grande de la portada (horizontal, mínimo 1600 px de ancho). Vacía = se usa la ilustración de relieve.
+  // Foto grande de la portada (horizontal, mínimo 1600 px de ancho). Vacía = se usa la foto principal de una
+  // habitación y, si ninguna tiene fotos, la ilustración de relieve.
   // Ej.: `${BASE}fotos/portada.jpg`  (el archivo va en frontend/public/fotos/portada.jpg)
   fotoPortada: "",
 };
+
+export const PORTADA = {
+  titulo: "Habitaciones con baño privado en Puerto Natales",
+  bajada: "Su base en Puerto Natales para visitar Torres del Paine. Reserve directo con el hostal y vea en el momento qué habitaciones están libres.",
+};
+
+// Franja bajo el buscador de la portada. "id" elige el icono (ver Inicio.jsx).
+export const CONFIANZA = [
+  { id: "bano", texto: "Baño privado" },
+  { id: "directa", texto: "Reserva directa" },
+  { id: "comision", texto: "Sin comisión de intermediarios" },
+  { id: "confirmacion", texto: "Confirmación del hostal" },
+];
 
 // Fotos del hostal en general (fachada, living, desayunador, entorno...). Se muestran en la portada.
 // Copie los archivos a frontend/public/fotos/ y descomente/agregue líneas. "alt" describe la imagen
