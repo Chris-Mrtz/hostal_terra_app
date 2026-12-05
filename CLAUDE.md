@@ -110,6 +110,10 @@ npm run build    # genera ../static/app (app.js, app.css, index.html)
 `frontend/src/`, hay que correr `npm run build` y commitear `static/app/` o el cambio no llega a
 producción. `frontend/node_modules/` y `staticfiles/` están en `.gitignore`.
 
+Ningún paquete puede importar `app.js` (en producción se sirve como `app.<hash>.js` y la app se ejecutaría dos
+veces): un módulo que usen la entrada y un paquete diferido va en `shared` (`manualChunks` en `vite.config.js`).
+El build falla si esto se incumple.
+
 ## Arquitectura
 
 ### Capas
