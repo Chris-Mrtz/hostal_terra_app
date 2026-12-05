@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { HISTORIA, HOSTAL, NOSOTROS, PREGUNTAS, urlComoLlegar } from "./contenido.js";
+import { COMO_LLEGAR, HISTORIA, HOSTAL, NOSOTROS, PREGUNTAS, urlComoLlegar, urlWhatsApp } from "./contenido.js";
 import { useTitulo } from "./usoPublico.js";
 
 function Pagina({ titulo, bajada, children }) {
@@ -38,22 +38,35 @@ export function Historia() {
 
 export function Ubicacion() {
   useTitulo("Ubicación");
-  const { lat, lng } = HOSTAL.mapa;
-  const mapa = `https://www.openstreetmap.org/export/embed.html?bbox=${lng - 0.008}%2C${lat - 0.005}%2C${lng + 0.008}%2C${lat + 0.005}&layer=mapnik&marker=${lat}%2C${lng}`;
+  const { lat, lng } = HOSTAL.mapa || {};
+  const mapa = HOSTAL.mapa && `https://www.openstreetmap.org/export/embed.html?bbox=${lng - 0.008}%2C${lat - 0.005}%2C${lng + 0.008}%2C${lat + 0.005}&layer=mapnik&marker=${lat}%2C${lng}`;
+  const indicaciones = COMO_LLEGAR.filter((i) => i.texto);
   return (
     <Pagina titulo="Ubicación" bajada={HOSTAL.ciudad}>
-      {HOSTAL.direccion ? (
-        <div className="tp-dos-col">
-          <div>
-            <p style={{ fontSize: "1.2rem" }}>{HOSTAL.direccion}</p>
-            <p><a className="tp-btn" href={urlComoLlegar(HOSTAL.direccion)} target="_blank" rel="noopener noreferrer">Cómo llegar</a></p>
-            {HOSTAL.horarioRecepcion && <p className="tp-tenue">Recepción: {HOSTAL.horarioRecepcion}</p>}
-          </div>
-          <iframe className="tp-mapa" title={`Mapa de ${HOSTAL.nombre}`} src={mapa} loading="lazy" referrerPolicy="no-referrer" />
+      <div className={mapa ? "tp-dos-col" : ""}>
+        <div>
+          {HOSTAL.direccion
+            ? <p style={{ fontSize: "1.2rem" }}>{HOSTAL.direccion}</p>
+            : <p className="tp-tenue">Estamos en {HOSTAL.ciudad}. Publicaremos aquí la dirección exacta.</p>}
+          {HOSTAL.horarioRecepcion && <p className="tp-tenue">Recepción: {HOSTAL.horarioRecepcion}</p>}
+          <section className="tp-llegar" aria-labelledby="t-llegar">
+            <h2 id="t-llegar">Cómo llegar</h2>
+            {indicaciones.map((i) => (
+              <div key={i.desde}>
+                <h3>{i.desde}</h3>
+                <p>{i.texto}</p>
+              </div>
+            ))}
+            {indicaciones.length < COMO_LLEGAR.length && (
+              <p>¿Necesita indicaciones desde el terminal de buses o el aeropuerto? <Link to="/contacto">Escríbanos</Link>.</p>
+            )}
+            {HOSTAL.direccion && (
+              <p><a className="tp-btn" href={urlComoLlegar(HOSTAL.direccion)} target="_blank" rel="noopener noreferrer">Ver en el mapa<span className="tp-solo-lector"> (se abre en otra pestaña)</span></a></p>
+            )}
+          </section>
         </div>
-      ) : (
-        <p className="tp-tenue">Estamos en {HOSTAL.ciudad}. Publicaremos aquí la dirección exacta y el mapa. Mientras tanto, <Link to="/contacto">contáctenos</Link>.</p>
-      )}
+        {mapa && <iframe className="tp-mapa" title={`Mapa de ${HOSTAL.nombre}`} src={mapa} loading="lazy" referrerPolicy="no-referrer" />}
+      </div>
     </Pagina>
   );
 }
@@ -68,7 +81,7 @@ export function Contacto() {
           {hayDatos ? (
             <ul className="tp-contacto-lista">
               {HOSTAL.telefono && <li><strong>Teléfono</strong><a href={`tel:${soloDigitos(HOSTAL.telefono)}`}>{HOSTAL.telefono}</a></li>}
-              {HOSTAL.whatsapp && <li><strong>WhatsApp</strong><a href={`https://wa.me/${soloDigitos(HOSTAL.whatsapp).replace("+", "")}`} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a></li>}
+              {HOSTAL.whatsapp && <li><strong>WhatsApp</strong><a href={urlWhatsApp(HOSTAL.whatsapp)} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a></li>}
               {HOSTAL.email && <li><strong>Correo</strong><a href={`mailto:${HOSTAL.email}`}>{HOSTAL.email}</a></li>}
               {HOSTAL.direccion && <li><strong>Dirección</strong>{HOSTAL.direccion}</li>}
               {HOSTAL.horarioRecepcion && <li><strong>Recepción</strong>{HOSTAL.horarioRecepcion}</li>}

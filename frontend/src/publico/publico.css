@@ -245,6 +245,26 @@
 .tp-confirmacion { max-width: 720px; padding: 2.5rem 0 4rem; }
 .tp-codigo { display: inline-block; font: 600 1.6rem/1 var(--tp-cuerpo); letter-spacing: .06em; padding: .6rem 1rem; border: 2px dashed var(--tp-estrecho); border-radius: 4px; background: var(--tp-blanco); user-select: all; }
 
+/* Aviso de temporada alta */
+.tp-temporada { background: #f3e9c3; color: var(--tp-calafate); border-bottom: 1px solid var(--tp-pampa); }
+.tp-temporada p { margin: 0 auto; max-width: 1120px; padding-top: .45rem; padding-bottom: .45rem; font-size: .92rem; font-weight: 500; text-align: center; }
+
+/* Reseñas y cómo llegar */
+.tp-resenas { list-style: none; margin: 0; padding: 0; display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.tp-resenas figure { margin: 0; border-top: 3px solid var(--tp-estrecho); padding-top: 1rem; }
+.tp-resenas blockquote { margin: 0; }
+.tp-resenas figcaption { font-size: .95rem; color: var(--tp-tenue); }
+.tp-llegar { margin-top: 2rem; }
+.tp-llegar h2 { font-size: 1.6rem; }
+.tp-llegar h3 { font-size: 1.2rem; margin-bottom: .3em; }
+
+/* Botón flotante de WhatsApp (verde oscurecido: el blanco encima cumple contraste) */
+.tp .tp-whatsapp { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); z-index: 30; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%; background: #17713f; color: #fff; box-shadow: 0 4px 14px rgba(20, 18, 45, .35); }
+.tp .tp-whatsapp:hover { background: #115a31; color: #fff; }
+.tp-whatsapp .tp-icono svg { width: 28px; height: 28px; }
+.tp-pie.tp-pie-con-flotante { padding-bottom: 6rem; }
+@media (max-width: 959px) { .tp .tp-whatsapp.tp-whatsapp-reservar { display: none; } }
+
 /* Pie */
 .tp-pie { background: var(--tp-calafate); color: #d9dfe0; padding: 3rem 0 2rem; margin-top: 0; }
 .tp-pie a { color: var(--tp-escarcha); }

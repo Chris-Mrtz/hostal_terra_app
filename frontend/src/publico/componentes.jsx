@@ -8,6 +8,29 @@ export function IconoSitio({ svg }) {
   return <span className="tp-icono" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
+// Reseñas reales configuradas en contenido.js; con la lista vacía no se muestra nada.
+export function Resenas({ resenas, titulo }) {
+  if (!resenas.length) return null;
+  return (
+    <section className="tp-seccion tp-ancho" style={{ paddingTop: 0 }} aria-labelledby="t-resenas">
+      <h2 id="t-resenas">{titulo}</h2>
+      <ul className="tp-resenas">
+        {resenas.map((r) => (
+          <li key={`${r.autor}-${r.texto}`}>
+            <figure>
+              <blockquote><p>{r.texto}</p></blockquote>
+              <figcaption>
+                <strong>{r.autor}</strong>{r.origen && `, ${r.origen}`}
+                {r.fuente && <> · <a href={r.fuente} target="_blank" rel="noopener noreferrer">Ver publicación<span className="tp-solo-lector"> de {r.autor}</span></a></>}
+              </figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 // Horizonte de Última Esperanza: relieve en tres capas, con las torres de la cordillera al fondo. Decorativo (aria-hidden).
 // Se usa cuando la portada no tiene foto.
 export function PaisajeHorizonte() {

@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { clp } from "../fechas.js";
-import { PaisajeHorizonte, FormBusqueda, GaleriaHostal, IconoSitio, MarcoFoto } from "./componentes.jsx";
+import { PaisajeHorizonte, FormBusqueda, GaleriaHostal, IconoSitio, MarcoFoto, Resenas } from "./componentes.jsx";
 import { ListaTipos } from "./Habitaciones.jsx";
-import { COMO_RESERVAR, CONFIANZA, ESPACIOS_FOTO, ESPACIOS_FOTO_HOSTAL, FOTOS_HOSTAL, HOSTAL, PORTADA } from "./contenido.js";
+import { COMO_RESERVAR, CONFIANZA, ESPACIOS_FOTO, ESPACIOS_FOTO_HOSTAL, FOTOS_HOSTAL, HOSTAL, PORTADA, RESENAS } from "./contenido.js";
 import { conAncho, useCatalogo, useTitulo } from "./usoPublico.js";
 import bano from "bootstrap-icons/icons/droplet.svg?raw";
 import directa from "bootstrap-icons/icons/calendar2-check.svg?raw";
@@ -79,6 +79,8 @@ export default function Inicio() {
           )}
         </section>
       )}
+
+      <Resenas resenas={RESENAS} titulo="Lo que dicen quienes se han alojado" />
 
       <section className="tp-seccion tp-ancho" style={{ paddingTop: 0 }} aria-labelledby="t-como">
         <h2 id="t-como">Cómo reservar</h2>
