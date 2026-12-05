@@ -115,7 +115,7 @@ python manage.py test gestion          # la suite completa debe pasar
 | Administradora (`ADMIN`) | `createsuperuser`, o aprobando una solicitud y asignando el rol | Todo: reportes, usuarios, auditoría, habitaciones, catálogo y borrados |
 | Recepcionista (`RECEPCIONISTA`) | Se registra en `/registro/`; la cuenta queda inactiva hasta que la administradora la aprueba en **Usuarios** | Calendario, reservas, huéspedes, cobros y caja |
 | Visitante | No tiene cuenta | Sitio público (`/`): habitaciones, precios, ubicación, contacto y solicitud de reserva |
-| Huésped | No tiene cuenta | Portal por enlace firmado (`/portal/<token>/`): check-in digital antes de la llegada y servicios durante la estadía |
+| Huésped | No tiene cuenta | Portal por enlace firmado (`/portal/<token>/`): check-in digital antes de la llegada |
 
 El enlace personal se envía al confirmar una reserva que llega dentro de los próximos
 `CHECKIN_DIAS_ANTICIPACION` días. Para el resto, programe diariamente
@@ -123,8 +123,10 @@ El enlace personal se envía al confirmar una reserva que llega dentro de los pr
 `/portal/` sin token muestra cómo obtener el enlace; el huésped debe abrir la URL completa
 recibida por correo o entregada por recepción.
 
-Pantallas: Calendario y disponibilidad, Reservas (con la cuenta de cobros), Huéspedes,
-Habitaciones, Caja, Reportes y Usuarios.
+Pantallas: Calendario y disponibilidad, Reservas (con la cuenta de cobros y el enlace de check-in en línea),
+Huéspedes (con anonimización), Habitaciones, Servicios (punto de venta, solicitudes del portal, arriendos, historial
+y catálogo), Caja, Panel del día, Reportes, Usuarios y Auditoría. El menú muestra alertas de reservas nuevas,
+llegadas de hoy y solicitudes pendientes.
 
 ## Sitio público y panel del personal
 

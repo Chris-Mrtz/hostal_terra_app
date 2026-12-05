@@ -210,7 +210,16 @@ reservas, huéspedes, habitaciones (CRUD completos), caja, panel del día, repor
 auditoría (reportes, usuarios y auditoría, solo ADMIN). El menú se arma según el rol, y `api.js` centraliza
 las llamadas a `/api/` (acepta `FormData` para archivos). El panel del día y los diálogos de check-in
 (firma en canvas) y check-out están en `Recepcion.jsx`; la auditoría (bitácora y log de sincronización)
-en `Auditoria.jsx`. El Punto de venta quedó fuera del alcance y no tiene pantalla.
+en `Auditoria.jsx`. `Servicios.jsx` agrupa punto de venta (cargo a una reserva con check-in o venta directa),
+solicitudes del portal, arriendos por devolver, historial y catálogo con fotos (edición solo ADMIN). La venta directa
+no entra al arqueo de caja porque `Pago` exige reserva. `publico/EnlaceCheckin.jsx` entrega desde Reservas el enlace
+firmado del portal. El menú muestra alertas (RF-19) consultadas cada 60 s: reservas pendientes (aviso si
+llega una nueva), llegadas de hoy y solicitudes del portal. En Huéspedes, ADMIN puede anonimizar (RF-22).
+
+El portal del huésped (`publico/portal/Portal.jsx`, ruta `/portal/<token>`, plantilla `portal.html`; `main.jsx` lo monta
+si la página trae `datos-portal`) es el check-in digital: datos, documento, consentimiento, firma y revisión.
+No usa sesión: el token firmado identifica la reserva y la API comprueba su vigencia. La API del portal también expone
+catálogo y solicitudes, pero esta pantalla todavía no los usa.
 
 ### Patrones de diseño (`gestion/patterns.py`)
 
