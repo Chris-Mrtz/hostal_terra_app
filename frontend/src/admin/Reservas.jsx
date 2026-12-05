@@ -3,6 +3,7 @@ import { api, ErrorApi } from "../api.js";
 import { Alerta, Cargando, Casilla, Entrada, Modal, Paginacion, Selector, SelectorHuesped, useDebounce, useEnvio, useListado } from "./crud.jsx";
 import { clp, larga, noches } from "../fechas.js";
 import { DialogoCheckin, DialogoCheckout } from "./Recepcion.jsx";
+import EnlaceCheckin from "../publico/EnlaceCheckin.jsx";
 
 const ESTADOS = [["", "Todos los estados"], ["PENDIENTE", "Pendiente"], ["CONFIRMADA", "Confirmada"], ["CHECKIN", "Check-in"], ["CHECKOUT", "Check-out"], ["CANCELADA", "Cancelada"]];
 const CANALES = [["DIRECTA", "Directa"], ["WEB", "Pre-registro web"], ["BOOKING", "Booking.com"]];
@@ -20,6 +21,7 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
   const [editando, setEditando] = useState(null); // null | "nueva" | reserva
   const [mensaje, setMensaje] = useState(null);
   const [checkin, setCheckin] = useState(null);
+  const [enlaceCheckin, setEnlaceCheckin] = useState(null);
   const [checkout, setCheckout] = useState(null);
   const q = useDebounce(busqueda);
   useEffect(() => setPagina(1), [q, estado]);
@@ -75,7 +77,10 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
           <tbody>
             {results.map((r) => (
               <tr key={r.id}>
-                <td className="text-nowrap">{r.codigo_reserva}</td>
+                <td className="text-nowrap">
+                  {r.codigo_reserva}
+                  {r.checkin_digital && <span className="badge text-bg-info ms-1">En línea ✓</span>}
+                </td>
                 <td>{r.huesped_nombre}</td>
                 <td>{r.habitacion_numero}</td>
                 <td className="text-nowrap">{larga(r.fecha_inicio)}</td>
@@ -89,6 +94,11 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
                     {EDITABLES.includes(r.estado_reserva) && <button className="btn btn-outline-primary" onClick={() => setEditando(r)} aria-label={`Editar reserva ${r.codigo_reserva}`}>Editar</button>}
                     {r.estado_reserva === "PENDIENTE" && <button className="btn btn-outline-success" onClick={() => confirmar(r)} aria-label={`Confirmar reserva ${r.codigo_reserva}`}>Confirmar</button>}
                     {["PENDIENTE", "CONFIRMADA"].includes(r.estado_reserva) && <button className="btn btn-outline-success" onClick={() => setCheckin(r)} aria-label={`Check-in de la reserva ${r.codigo_reserva}`}>Check-in</button>}
+                    {["PENDIENTE", "CONFIRMADA"].includes(r.estado_reserva) && (
+                      <button className="btn btn-outline-info" onClick={() => setEnlaceCheckin(r)} aria-label={`Check-in en línea de la reserva ${r.codigo_reserva}`}>
+                        Enlace
+                      </button>
+                    )}
                     {r.estado_reserva === "CHECKIN" && <button className="btn btn-outline-primary" onClick={() => setCheckout(r)} aria-label={`Check-out de la reserva ${r.codigo_reserva}`}>Check-out</button>}
                     {["PENDIENTE", "CONFIRMADA"].includes(r.estado_reserva) && <button className="btn btn-outline-warning" onClick={() => cancelar(r)} aria-label={`Cancelar reserva ${r.codigo_reserva}`}>Cancelar</button>}
                     {esAdmin && r.estado_reserva === "CANCELADA" && <button className="btn btn-outline-danger" onClick={() => eliminar(r)} aria-label={`Eliminar reserva ${r.codigo_reserva}`}>Eliminar</button>}
@@ -106,6 +116,8 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
 
       {checkin && <DialogoCheckin reserva={checkin} onCerrar={() => setCheckin(null)}
         onListo={(texto) => { setCheckin(null); setMensaje({ tipo: "success", texto }); recargar(); onCambio?.(); }} />}
+      {enlaceCheckin && <EnlaceCheckin reservaId={enlaceCheckin.id} codigo={enlaceCheckin.codigo_reserva}
+        onCerrar={() => setEnlaceCheckin(null)} onCambio={() => { recargar(); onCambio?.(); }} />}
       {checkout && <DialogoCheckout reserva={checkout} onCerrar={() => setCheckout(null)} onVerCuenta={onVerCuenta}
         onListo={(texto) => { setCheckout(null); setMensaje({ tipo: "success", texto }); recargar(); onCambio?.(); }} />}
 

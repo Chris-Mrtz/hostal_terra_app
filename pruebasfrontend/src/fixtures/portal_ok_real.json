@@ -1,0 +1,10 @@
+{
+ "estado": 201,
+ "cuerpo": {
+  "detalle": "¡Listo! Su check-in en línea quedó registrado.",
+  "completado_en": "2026-11-19T23:44:19.803935Z",
+  "pendiente_en_recepcion": [
+   "firma"
+  ]
+ }
+}

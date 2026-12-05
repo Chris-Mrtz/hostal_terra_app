@@ -9,7 +9,7 @@ from django.db import models, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
-from .choices import ESTADOS_ACTIVOS, TRANSICIONES_RESERVA, CanalOrigen, EstadoReserva
+from .choices import ESTADOS_ACTIVOS, TRANSICIONES_RESERVA, CanalOrigen, EstadoLimpieza, EstadoReserva
 from .base import generar_codigo_reserva
 from .alojamiento import Habitacion
 from .huespedes import Huesped
@@ -202,6 +202,10 @@ class Reserva(models.Model):
             Huesped.objects.filter(pk=self.huesped_id, fecha_retencion_max__lt=nueva).update(
                 fecha_retencion_max=nueva
             )
+            # La habitación queda por limpiar (D-14/R-10); no se pisa un bloqueo por mantenimiento.
+            Habitacion.objects.filter(pk=self.habitacion_id).exclude(
+                estado_limpieza=EstadoLimpieza.MANTENIMIENTO
+            ).update(estado_limpieza=EstadoLimpieza.SUCIA)
 
     def __str__(self):
         return f"{self.codigo_reserva} · {self.huesped} · {self.habitacion}"

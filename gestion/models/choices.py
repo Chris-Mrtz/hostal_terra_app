@@ -214,3 +214,17 @@ class TipoMime(models.TextChoices):
     JPEG = seguridad.MIME_JPEG, "JPEG"
     PNG = seguridad.MIME_PNG, "PNG"
     PDF = seguridad.MIME_PDF, "PDF"
+
+# --- Check-in digital -------------------------------------------------------
+class CanalEnvio(models.TextChoices):
+    EMAIL = "EMAIL", "Correo electrónico"
+
+
+class MotivoEnvio(models.TextChoices):
+    AUTOMATICO = "AUTOMATICO", "Automático"
+    MANUAL = "MANUAL", "Manual (recepción)"
+
+
+class EstadoEnvio(models.TextChoices):
+    ENVIADO = "ENVIADO", "Enviado"
+    ERROR = "ERROR", "Error"

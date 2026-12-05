@@ -176,6 +176,8 @@ function Tarjeta({ titulo, valor, detalle }) {
 function Resumen({ r }) {
   const maxMes = Math.max(0, ...r.ingresos_por_mes.map((m) => m.total));
   const maxCat = Math.max(0, ...r.servicios_por_categoria.map((c) => c.total));
+  const maxNacionalidades = Math.max(0, ...r.nacionalidades_visitantes.map((n) => n.cantidad));
+  const totalVisitas = r.nacionalidades_visitantes.reduce((total, n) => total + n.cantidad, 0);
   return (
     <>
       <div className="row g-3 mb-3">
@@ -213,6 +215,18 @@ function Resumen({ r }) {
         <div className="col-md-6"><div className="card h-100"><div className="card-header fw-semibold">Servicios por categoría</div><div className="card-body">
           {r.servicios_por_categoria.map((c) => <Barra key={c.categoria} etiqueta={c.etiqueta} valor={c.total} max={maxCat} texto={clp(c.total)} />)}
         </div></div></div>
+      </div>
+      <div className="card mt-3">
+        <div className="card-header fw-semibold">Nacionalidades de visitantes</div>
+        <div className="card-body">
+          <p className="small text-secondary">Hués. principal por reserva con check-in realizado durante el período (según fecha real de ingreso). Total: {totalVisitas} visita(s).</p>
+          {r.nacionalidades_visitantes.length
+            ? r.nacionalidades_visitantes.map((n) => (
+              <Barra key={n.nacionalidad} etiqueta={n.nacionalidad} valor={n.cantidad} max={maxNacionalidades}
+                     texto={`${n.cantidad} visita(s) · ${n.porcentaje} %`} />
+            ))
+            : <p className="text-secondary small mb-0">No hay check-ins realizados en el período.</p>}
+        </div>
       </div>
     </>
   );

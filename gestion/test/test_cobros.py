@@ -6,6 +6,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from .. import reportes, services, services_cobros as sc
 from ..models import (
@@ -376,3 +377,45 @@ class ReportesTests(BaseCobros):
         self.assertEqual(r["ingresos_alojamiento"], 25000)
         self.assertEqual(r["reembolsos_total"], 5000)
         self.assertEqual(sum(m["total"] for m in r["ingresos_por_mes"]), 25000)
+
+    def test_visitantes_por_nacionalidad_solo_cuenta_checkins_reales_del_periodo(self):
+        hoy = timezone.localdate()
+        checkin = timezone.now()
+        Reserva.objects.filter(pk=self.reserva.pk).update(
+            estado_reserva=EstadoReserva.CHECKIN, fecha_checkin=checkin
+        )
+
+        def crear_visita(numero_habitacion, nacionalidad, estado, fecha_checkin):
+            huesped = Huesped.objects.create(
+                nombres="Huésped", apellidos=numero_habitacion,
+                nacionalidad=nacionalidad, email=f"{numero_habitacion}@test.cl",
+            )
+            habitacion = Habitacion.objects.create(
+                numero=numero_habitacion, tipo_habitacion="DOBLE",
+                capacidad_plazas=2, precio_noche=40000,
+            )
+            reserva = Reserva.objects.create(
+                huesped=huesped, habitacion=habitacion, fecha_inicio=hoy,
+                fecha_fin=hoy + timedelta(days=1), cantidad_huespedes=1,
+            )
+            Reserva.objects.filter(pk=reserva.pk).update(
+                estado_reserva=estado, fecha_checkin=fecha_checkin
+            )
+
+        crear_visita("2", "Argentina", EstadoReserva.CHECKOUT, checkin)
+        crear_visita("3", "Chile", EstadoReserva.CHECKOUT, checkin)
+        crear_visita("4", "Brasil", EstadoReserva.PENDIENTE, None)
+        crear_visita("5", "Uruguay", EstadoReserva.CHECKOUT, checkin - timedelta(days=1))
+
+        reporte = reportes.calcular(hoy, hoy)
+
+        self.assertEqual(
+            reporte["nacionalidades_visitantes"],
+            [
+                {"nacionalidad": "Chile", "cantidad": 2, "porcentaje": 66.7},
+                {"nacionalidad": "Argentina", "cantidad": 1, "porcentaje": 33.3},
+            ],
+        )
+        csv = reportes.exportar_csv(reporte).decode("utf-8-sig")
+        self.assertIn("Visitas por nacionalidad (check-in realizado)", csv)
+        self.assertIn("Chile;2;66.7", csv)

@@ -79,10 +79,12 @@ del proyecto. Su lógica de stock sí se prueba por modelo, API y concurrencia (
 | **CU-04** Cobro y comprobante | `test_cobros.py`, `test_api_cobros.py` | 65 |
 | **CU-05** Servicios secundarios (stock) | `test_servicios.py`, `test_cobros.py` (consumos en la cuenta), Locust `CompetidorStock` | 10 + 1 escenario |
 | **CU-06** Trazabilidad inmutable | `test_seguridad.py` (Inmutable), `test_api_reservas.py` (auditoría en el flujo) | 2 |
+| Reportes de gestión: visitantes por nacionalidad según check-in real | `test_cobros.py` (ReportesTests) | 2 |
 | RNF-SEG Cifrado, blind index, archivos, HMAC, IP, CSV | `test_seguridad.py` | 13 |
 | RNF-SEG Autenticación y RBAC | `test_seguridad.py` (BloqueoLogin), `test_api_reservas.py` (Permisos) | 7 |
-| Portal del huésped (enlace firmado) | `test_api_reservas.py` (PortalHuesped) | 2 |
+| Portal y check-in digital (enlace firmado, envío automático y rutas públicas) | `test_api_reservas.py` (PortalHuesped), `test_checkin_digital.py` | 6 |
 | Validación de RUT (módulo 11) | `test_rut.py` | 7 |
+| Nacionalidad en formulario Django Admin de huéspedes | `test_admin.py` | 3 |
 | Comandos de gestión (`cargar_demo`, `crear_usuarios_prueba`) | `test_comandos.py` | 2 |
 | Rendimiento y concurrencia (RNF-04) | `tests/carga/locustfile.py` | 3 escenarios |
 
@@ -162,6 +164,9 @@ Leyenda: ✅ obtenido = esperado. Tipo: N = normal, B = borde, X = negativo, C =
 | CP-SEG-18 | Cuenta pendiente de aprobación (`is_active=False`) | X | Sin acceso | ✅ |
 | CP-SEG-19 | Portal con token válido, alterado y de reserva cancelada | N/X | 200, luego ≥ 400 y ≥ 400 | ✅ |
 | CP-SEG-20 | El portal no expone el número de documento | X | Ni el número ni el campo cifrado en la respuesta | ✅ |
+| CP-SEG-21 | Abrir `/portal` sin token y abrir el enlace firmado | N | Redirige a `/portal/` y ambas páginas responden 200 con instrucciones o datos del enlace | ✅ |
+| CP-SEG-22 | Rutas del check-in y estado de recepción | X | La ruta pública reconoce la URL (405 a GET); el estado autenticado responde y marca la reserva | ✅ |
+| CP-SEG-23 | Confirmar una reserva próxima a la llegada | B | Envía un correo con enlace firmado y registra el envío | ✅ |
 
 ### 6.5 Cobros y caja (CU-04) — `test_cobros.py`, `test_api_cobros.py`
 
@@ -306,7 +311,7 @@ Se concretaron exactamente tantas ventas como unidades había. El stock nunca qu
 | D-11 | Las pruebas unitarias no pueden demostrar el anti-overbooking concurrente | SQLite ignora `select_for_update()`; el bloqueo solo actúa en PostgreSQL | Medio: el riesgo más grave del negocio | **Cubierto** con la prueba de competencia de Locust sobre PostgreSQL (sección 7.3) |
 | D-12 | El stock de servicios secundarios (CU-05) tiene 50 % de cobertura | El POS no tiene pantalla y sus casos (descuento atómico, devolución, stock insuficiente) no se probaron de forma aislada | Medio | **Corregido** en la ejecución 2: 90 % y prueba de concurrencia (7.5) |
 | D-13 | Comandos `cargar_demo` y `sincronizar_booking` con 0 % de cobertura; `tributario.py` 60 % | Sin pruebas propias | Bajo/Medio | **Parcial**: los comandos ya están cubiertos (95–100 %); `tributario.py` sigue en 60 % (R-02) |
-| D-14 | Se esperaba que el check-out dejara la habitación «por limpiar», pero queda con el estado de limpieza que tenía | `realizar_checkout()` solo cambia la reserva y la retención; no toca `Habitacion.estado_limpieza` | Bajo: la recepcionista debe marcarla a mano en Habitaciones; el Panel del día no la muestra como pendiente | Abierto (R-10). Encontrado al construir la pantalla de check-out |
+| D-14 | Se esperaba que el check-out dejara la habitación «por limpiar», pero queda con el estado de limpieza que tenía | `realizar_checkout()` solo cambia la reserva y la retención; no toca `Habitacion.estado_limpieza` | Bajo: la recepcionista debe marcarla a mano en Habitaciones; el Panel del día no la muestra como pendiente | **Corregido** (R-10): `registrar_checkout()` marca la habitación `SUCIA` en la misma transacción, salvo que esté en `MANTENIMIENTO`; 2 tests nuevos (145 en total). Encontrado al construir la pantalla de check-out |
 | D-15 | Las pantallas nuevas (Panel del día, check-in/out y Auditoría) no se probaron en un navegador | No hay pruebas end-to-end de la SPA; se verificaron con la compilación y con tests de API de la misma secuencia de llamadas (CP-CHK-06) | Medio: un error solo visual o de interacción (por ejemplo, el lienzo de firma en una tablet) no se detectaría | Abierto (R-08); revisión manual pendiente |
 
 ## 9. Análisis
@@ -340,4 +345,4 @@ Se concretaron exactamente tantas ventas como unidades había. El stock nunca qu
 | R-07 | Medir el login bajo carga con distintos parámetros de Argon2 y documentar el equilibrio entre seguridad y latencia | Baja | D-09 |
 | R-08 | Agregar pruebas end-to-end de la SPA (por ejemplo, Playwright) para el flujo de reserva, check-in y cobro | Media | — |
 | R-09 | Repetir este protocolo antes de cada entrega y anexar una nueva sección 7 con la fecha, para comparar la tendencia de tiempos y de cobertura | Alta | — |
-| R-10 | Al registrar el check-out, marcar la habitación como `SUCIA` dentro de la misma transacción, para que aparezca en «Habitaciones por preparar» del Panel del día | Media | D-14 |
+| R-10 | ~~Al registrar el check-out, marcar la habitación como `SUCIA` dentro de la misma transacción~~ **Hecho** (la habitación aparece en «Habitaciones por preparar» del Panel del día) | Media | D-14 |
