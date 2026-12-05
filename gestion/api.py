@@ -393,10 +393,15 @@ class HabitacionViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets
 # ---------------------------------------------------------------------------
 class HuespedFilter(django_filters.FilterSet):
     documento = django_filters.CharFilter(method="por_documento", label="N° de documento (búsqueda exacta)")
+    vencidos = django_filters.BooleanFilter(method="por_vencimiento", label="Retención vencida, sin reservas activas")
 
     class Meta:
         model = Huesped
         fields = ("tipo_documento", "anonimizado", "consentimiento_ley")
+
+    def por_vencimiento(self, queryset, name, valor):
+        pendientes = Huesped.pendientes_de_anonimizar().values("pk")
+        return queryset.filter(pk__in=pendientes) if valor else queryset.exclude(pk__in=pendientes)
 
     def por_documento(self, queryset, name, valor):
         """Busca por el hash: el número nunca se compara en claro en la base de datos."""

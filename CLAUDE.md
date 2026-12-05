@@ -88,6 +88,7 @@ python manage.py runserver
   `@demo.hostalterra.cl`, servicios `(demo)`); `--eliminar [--si]` borra solo esos datos y
   `--reiniciar` los recrea. La semilla es fija y las fechas son relativas a hoy.
 - `python manage.py sincronizar_booking` ejecuta la conciliación y los reintentos de sincronización.
+- `python manage.py anonimizar_huespedes [--simular]` anonimiza a los huéspedes con la retención vencida (irreversible).
 - Tests en `gestion/test/` (`python manage.py test gestion`, o `pip install -r requirements-dev.txt && pytest`,
   que también corre los dos archivos escritos con pytest). Plan de pruebas, matriz CU→tests, resultados,
   discrepancias y recomendaciones en `docs/plan_y_resultados_pruebas.md`; actualízalo al agregar tests.

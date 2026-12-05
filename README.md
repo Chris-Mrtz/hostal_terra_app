@@ -202,6 +202,8 @@ Los resultados, la matriz de casos de uso y el análisis están en
 |---|---|
 | `cargar_demo` | Datos de demostración (`--eliminar`, `--reiniciar`). |
 | `sincronizar_booking` | Conciliación con Booking.com y reintentos de los envíos fallidos. Programar cada 15 min (cron). |
+| `anonimizar_huespedes` | Anonimiza a quienes tienen la retención vencida y sin reservas activas (RF-22). **Irreversible**; `--simular` solo informa. Programar una vez al día. |
+| `enviar_enlaces_checkin` | Envía por correo el enlace de check-in en línea. Programar una vez al día. |
 | `crear_usuarios_prueba` | Usuarios para la prueba de carga (`--eliminar`). **No usar en producción.** |
 
 ## Despliegue en Render

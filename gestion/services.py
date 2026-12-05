@@ -59,6 +59,34 @@ def auditar(usuario, accion: str, instancia=None, tabla: str = "", id_registro=N
 
 
 # ---------------------------------------------------------------------------
+# Retención de datos personales (RF-22)
+# ---------------------------------------------------------------------------
+def anonimizar_vencidos(simular: bool = False) -> dict:
+    """
+    Anonimiza a los huéspedes con la retención vencida y sin reservas activas. Cada uno va en su
+    propia transacción: un error no deshace ni detiene a los demás.
+    """
+    ids = list(Huesped.pendientes_de_anonimizar().values_list("pk", flat=True))
+    resumen = {"vencidos": len(ids), "anonimizados": 0, "con_error": 0}
+    if simular:
+        return resumen
+    for pk in ids:
+        try:
+            with transaction.atomic():
+                # Se vuelve a comprobar con la fila bloqueada: pudo entrar una reserva mientras tanto.
+                huesped = Huesped.pendientes_de_anonimizar().select_for_update().filter(pk=pk).first()
+                if huesped is None:
+                    continue
+                huesped.anonimizar()
+            resumen["anonimizados"] += 1
+            logger.info("Huésped %s anonimizado por retención vencida", pk)
+        except Exception:
+            logger.exception("No se pudo anonimizar al huésped %s", pk)
+            resumen["con_error"] += 1
+    return resumen
+
+
+# ---------------------------------------------------------------------------
 # Check-in y check-out (RF-08)
 # ---------------------------------------------------------------------------
 def realizar_checkin(reserva: Reserva, firma: bytes, usuario) -> Reserva:

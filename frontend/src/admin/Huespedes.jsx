@@ -15,9 +15,12 @@ export default function Huespedes({ esAdmin }) {
   const [pagina, setPagina] = useState(1);
   const [editando, setEditando] = useState(null); // null | "nuevo" | huésped
   const [mensaje, setMensaje] = useState(null);
+  const [soloVencidos, setSoloVencidos] = useState(false);
   const q = useDebounce(busqueda);
-  useEffect(() => setPagina(1), [q]);
-  const { results, count, cargando, error, recargar } = useListado("/api/huespedes/", { search: q, ordering: "apellidos", page: pagina });
+  useEffect(() => setPagina(1), [q, soloVencidos]);
+  const { results, count, cargando, error, recargar } = useListado("/api/huespedes/", {
+    search: q, vencidos: soloVencidos ? "true" : "", ordering: soloVencidos ? "fecha_retencion_max" : "apellidos", page: pagina,
+  });
 
   async function eliminar(h) {
     if (!window.confirm(`¿Eliminar al huésped ${h.nombres} ${h.apellidos}? Solo es posible si no tiene reservas ni documentos.`)) return;
@@ -53,6 +56,7 @@ export default function Huespedes({ esAdmin }) {
       </div>
       <input className="form-control mb-3" type="search" placeholder="Buscar por nombre, apellido o email…" aria-label="Buscar huéspedes"
              value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+      {esAdmin && <Casilla id="hu-vencidos" etiqueta="Solo con la retención de datos vencida (por anonimizar)" marcado={soloVencidos} onCambio={setSoloVencidos} />}
 
       {mensaje && <Alerta tipo={mensaje.tipo} onCerrar={() => setMensaje(null)}>{mensaje.texto}</Alerta>}
       {error && <Alerta>No se pudieron cargar los huéspedes: {error}</Alerta>}
@@ -65,7 +69,9 @@ export default function Huespedes({ esAdmin }) {
           <tbody>
             {results.map((h) => (
               <tr key={h.id}>
-                <td>{h.nombres} {h.apellidos} {h.anonimizado && <span className="badge text-bg-secondary ms-1">Anonimizado</span>}</td>
+                <td>{h.nombres} {h.apellidos} {h.anonimizado && <span className="badge text-bg-secondary ms-1">Anonimizado</span>}
+                  {soloVencidos && <div className="small text-secondary">Retención vencida el {larga(h.fecha_retencion_max)}</div>}
+                </td>
                 <td className="text-nowrap">{h.documento_enmascarado ? `${h.tipo_documento} ${h.documento_enmascarado}` : <span className="text-secondary">Sin documento</span>}</td>
                 <td>{h.nacionalidad}</td>
                 <td>{h.email}</td>
