@@ -84,6 +84,7 @@ del proyecto. Su lógica de stock sí se prueba por modelo, API y concurrencia (
 | RNF-SEG Autenticación y RBAC | `test_seguridad.py` (BloqueoLogin), `test_api_reservas.py` (Permisos) | 7 |
 | Portal y check-in digital (enlace firmado, envío automático y rutas públicas) | `test_api_reservas.py` (PortalHuesped), `test_checkin_digital.py` | 6 |
 | Retención y anonimización (RF-22) | `test_retencion.py` | 7 |
+| Búsqueda y filtros de reservas (RF-20) | `test_filtros_reservas.py` | 4 |
 | Validación de RUT (módulo 11) | `test_rut.py` | 7 |
 | Nacionalidad en formulario Django Admin de huéspedes | `test_admin.py` | 3 |
 | Comandos de gestión (`cargar_demo`, `crear_usuarios_prueba`) | `test_comandos.py` | 2 |

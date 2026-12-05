@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api, ErrorApi } from "../api.js";
 import { Alerta, Cargando, Casilla, Entrada, Modal, Paginacion, Selector, SelectorHuesped, useDebounce, useEnvio, useListado } from "./crud.jsx";
-import { clp, larga, noches } from "../fechas.js";
+import { clp, larga, noches, sumarDias } from "../fechas.js";
 import { DialogoCheckin, DialogoCheckout } from "./Recepcion.jsx";
 import EnlaceCheckin from "../publico/EnlaceCheckin.jsx";
 
@@ -17,6 +17,9 @@ const EDITABLES = ["PENDIENTE", "CONFIRMADA", "CHECKIN"];
 export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
   const [busqueda, setBusqueda] = useState("");
   const [estado, setEstado] = useState("");
+  const [canal, setCanal] = useState("");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
   const [pagina, setPagina] = useState(1);
   const [editando, setEditando] = useState(null); // null | "nueva" | reserva
   const [mensaje, setMensaje] = useState(null);
@@ -24,10 +27,16 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
   const [enlaceCheckin, setEnlaceCheckin] = useState(null);
   const [checkout, setCheckout] = useState(null);
   const q = useDebounce(busqueda);
-  useEffect(() => setPagina(1), [q, estado]);
+  const rangoInvertido = Boolean(desde && hasta && desde > hasta);
+  useEffect(() => setPagina(1), [q, estado, canal, desde, hasta]);
+  // Estadías con alguna noche entre "desde" y "hasta" (ambas incluidas); la API toma "hasta" como límite excluido.
   const { results, count, cargando, error, recargar } = useListado("/api/reservas/", {
-    search: q, estado_reserva: estado, ordering: "-fecha_inicio", page: pagina,
+    search: q, estado_reserva: estado, canal_origen: canal,
+    desde: rangoInvertido ? "" : desde, hasta: rangoInvertido || !hasta ? "" : sumarDias(hasta, 1),
+    ordering: "-fecha_inicio", page: pagina,
   });
+  const hayFiltros = Boolean(busqueda || estado || canal || desde || hasta);
+  const limpiarFiltros = () => { setBusqueda(""); setEstado(""); setCanal(""); setDesde(""); setHasta(""); };
 
   async function ejecutar(fn, ok) {
     setMensaje(null);
@@ -64,6 +73,26 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
             {ESTADOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
           </select>
         </div>
+        <div className="col-md-4">
+          <select className="form-select" aria-label="Filtrar por canal" value={canal} onChange={(e) => setCanal(e.target.value)}>
+            <option value="">Todos los canales</option>
+            {CANALES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+        </div>
+        <div className="col-6 col-md-3">
+          <div className="input-group">
+            <label className="input-group-text" htmlFor="rs-desde">Desde</label>
+            <input id="rs-desde" type="date" className="form-control" value={desde} onChange={(e) => setDesde(e.target.value)} />
+          </div>
+        </div>
+        <div className="col-6 col-md-3">
+          <div className="input-group">
+            <label className="input-group-text" htmlFor="rs-hasta">Hasta</label>
+            <input id="rs-hasta" type="date" className={`form-control ${rangoInvertido ? "is-invalid" : ""}`} value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} />
+          </div>
+        </div>
+        {hayFiltros && <div className="col-md-2"><button className="btn btn-link" onClick={limpiarFiltros}>Limpiar filtros</button></div>}
+        {rangoInvertido && <div className="col-12 small text-danger" role="alert">"Hasta" es anterior a "Desde": las fechas no se están filtrando.</div>}
       </div>
 
       {mensaje && <Alerta tipo={mensaje.tipo} onCerrar={() => setMensaje(null)}>{mensaje.texto}</Alerta>}
