@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { api, ErrorApi } from "../api.js";
 import { clp, larga } from "../fechas.js";
+import { usePaises } from "../publico/usoPublico.js";
 
-const VACIO = { nombres: "", apellidos: "", nacionalidad: "Chilena", email: "", telefono: "" };
+const VACIO = { nombres: "", apellidos: "", nacionalidad: "", email: "", telefono: "" };
 
 // Confirmación de reserva (RF-01): huésped existente o nuevo con datos mínimos, resumen y creación.
 // Un overbooking o una capacidad excedida se muestra en el formulario sin perder lo ingresado.
@@ -16,6 +17,7 @@ export default function FormularioReserva({ habitacion, desde, hasta, noches, hu
   const [confirmar, setConfirmar] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null); // {texto, campos, conflicto}
+  const { paises, error: errorPaises } = usePaises();
 
   useEffect(() => {
     if (busqueda.trim().length < 2) return setResultados([]);
@@ -132,7 +134,7 @@ export default function FormularioReserva({ habitacion, desde, hasta, noches, hu
             )}
             {nuevo && (
               <div className="row g-2">
-                {[["nombres", "Nombres"], ["apellidos", "Apellidos"], ["email", "Email"], ["telefono", "Teléfono (opcional)"], ["nacionalidad", "Nacionalidad"]].map(([k, et]) => (
+                {[["nombres", "Nombres"], ["apellidos", "Apellidos"], ["email", "Email"], ["telefono", "Teléfono (opcional)"]].map(([k, et]) => (
                   <div className="col-md-6" key={k}>
                     <label className="form-label small mb-1" htmlFor={`h-${k}`}>{et}</label>
                     <input id={`h-${k}`} className={`form-control form-control-sm ${campo(k) ? "is-invalid" : ""}`} value={datos[k]}
@@ -140,6 +142,17 @@ export default function FormularioReserva({ habitacion, desde, hasta, noches, hu
                     <div className="invalid-feedback">{campo(k)}</div>
                   </div>
                 ))}
+                <div className="col-md-6">
+                  <label className="form-label small mb-1" htmlFor="h-nacionalidad">Nacionalidad</label>
+                  <select id="h-nacionalidad" className={`form-select form-select-sm ${campo("nacionalidad") ? "is-invalid" : ""}`}
+                          value={datos.nacionalidad} required disabled={errorPaises || !paises.length}
+                          onChange={(e) => setDatos({ ...datos, nacionalidad: e.target.value })}>
+                    <option value="">Elija un país</option>
+                    {paises.map((pais) => <option key={pais} value={pais}>{pais}</option>)}
+                  </select>
+                  <div className="invalid-feedback">{campo("nacionalidad")}</div>
+                  {errorPaises && <div className="form-text text-danger">No se pudo cargar la lista de países. Recargue la página e intente nuevamente.</div>}
+                </div>
                 <div className="col-12 form-text">El documento y el consentimiento se registran después, antes del check-in.</div>
                 <div className="col-12"><button type="button" className="btn btn-link px-0" onClick={() => setNuevo(false)}>Buscar huésped existente</button></div>
               </div>
