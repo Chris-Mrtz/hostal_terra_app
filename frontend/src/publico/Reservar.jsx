@@ -51,7 +51,9 @@ export default function Reservar() {
   const maxHuespedes = catalogo.length ? Math.max(...catalogo.map((h) => h.capacidad_plazas)) : 4;
 
   const disp = useDisponibilidad(periodoValido ? desde : "", periodoValido ? hasta : "", huespedes);
-  const libres = disp.datos?.habitaciones ?? [];
+  // Si se llegó desde «Ver fechas libres» de un tipo, esas habitaciones van primero (no se ocultan las demás).
+  const tipo = params.get("tipo");
+  const libres = [...(disp.datos?.habitaciones ?? [])].sort((a, b) => Number(b.tipo_habitacion === tipo) - Number(a.tipo_habitacion === tipo));
 
   const [habId, setHabId] = useState(null);
   const [datos, setDatos] = useState(VACIO);
@@ -62,6 +64,7 @@ export default function Reservar() {
   const [creada, setCreada] = useState(null);
   const [visor, setVisor] = useState(null); // { fotos, titulo } de la habitación cuyas fotos se están viendo
   const tituloConfirmacion = useRef(null);
+  const tituloDatos = useRef(null);
   const tipoElegidoAMano = useRef(false); // si la persona ya escogió el tipo de documento, no se lo cambiamos al elegir país
   const { paises, error: errorPaises } = usePaises();
 
@@ -77,8 +80,16 @@ export default function Reservar() {
 
   useEffect(() => { if (creada) tituloConfirmacion.current?.focus(); }, [creada]);
 
+  // Baja al formulario y le entrega el foco (con un botón, para no mover la pantalla al recorrer opciones con el teclado).
+  function irADatos() {
+    const sinMovimiento = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    tituloDatos.current?.scrollIntoView({ behavior: sinMovimiento ? "auto" : "smooth", block: "start" });
+    tituloDatos.current?.focus({ preventScroll: true });
+  }
+
   const cambiarBusqueda = ({ desde: d, hasta: h, huespedes: n }) => {
     const p = new URLSearchParams();
+    if (tipo) p.set("tipo", tipo);
     if (d) p.set("desde", d);
     if (h) p.set("hasta", h);
     p.set("huespedes", String(n));
@@ -225,7 +236,7 @@ export default function Reservar() {
             )}
             {periodoValido && disp.consultado && (
               <p className="tp-estado">
-                <span>Disponibilidad consultada a las {disp.consultado}. Se actualiza sola.</span>
+                <span>Disponibilidad consultada: {disp.consultado} · se actualiza sola</span>
                 <button type="button" className="tp-enlace-btn" onClick={disp.refrescar}>Actualizar ahora</button>
               </p>
             )}
@@ -267,6 +278,7 @@ export default function Reservar() {
                           </span>
                           <span className="tp-total">{clp(h.total)}<small>{clp(h.precio_noche)} por noche</small></span>
                         </label>
+                        {habId === h.id && <button type="button" className="tp-btn tp-continuar" onClick={irADatos}>Continuar con mis datos</button>}
                         {h.fotos.length > 0 && (
                           <button type="button" className="tp-enlace-btn tp-ver-fotos" onClick={() => setVisor({ fotos: h.fotos, titulo: `${h.tipo_nombre}, habitación ${h.numero}` })}>
                             Ver {h.fotos.length} {h.fotos.length === 1 ? "foto" : "fotos"} de esta habitación
@@ -282,7 +294,7 @@ export default function Reservar() {
 
           {elegida && (
             <section className="tp-bloque" aria-labelledby="r-t-datos">
-              <h2 id="r-t-datos">Sus datos</h2>
+              <h2 id="r-t-datos" ref={tituloDatos} tabIndex={-1}>Sus datos</h2>
               {error && <Aviso tipo="error">{error}</Aviso>}
               <form onSubmit={enviar} noValidate>
                 <div className="tp-grilla-2">

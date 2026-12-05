@@ -205,6 +205,8 @@
 .tp-opcion.tp-con-miniatura { grid-template-columns: 24px 112px minmax(0, 1fr) auto; }
 .tp-miniatura { width: 112px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; background: var(--tp-niebla); display: block; }
 .tp-ver-fotos { justify-self: start; font-size: .9rem; padding-left: .2rem; }
+.tp .tp-continuar { justify-self: start; }
+@media (max-width: 599px) { .tp .tp-continuar { justify-self: stretch; } }
 @media (max-width: 599px) {
   .tp-opcion.tp-con-miniatura { grid-template-columns: 24px 84px minmax(0, 1fr); }
   .tp-opcion.tp-con-miniatura .tp-miniatura { width: 84px; }
