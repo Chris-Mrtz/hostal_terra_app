@@ -48,6 +48,37 @@
 .tema-panel .btn-outline-danger { --bs-btn-color: #b00e0e; --bs-btn-border-color: #e31212; --bs-btn-hover-bg: #b00e0e; --bs-btn-hover-border-color: #b00e0e; --bs-btn-active-bg: #b00e0e; }
 .tema-panel .text-danger { color: #b00e0e !important; }
 .tema-panel .text-success { color: #146c43 !important; }
+/* Menú lateral del panel: con texto desde 992 px, solo iconos en tablet y desplegable en móvil. */
+.panel-principal { max-width: 1480px; }
+.panel-diseno { display: flex; gap: 1rem; align-items: flex-start; }
+.panel-contenido { flex: 1; min-width: 0; }
+.menu-panel { flex: 0 0 13.5rem; position: sticky; top: .75rem; max-height: calc(100vh - 1.5rem); overflow-y: auto; }
+.menu-boton { display: none; }
+.menu-grupo { margin-bottom: .75rem; }
+.menu-titulo { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--bs-secondary-color); margin: 0 0 .25rem .75rem; }
+.menu-lista .nav { gap: .25rem; }
+.menu-enlace { display: flex; align-items: center; gap: .6rem; min-height: 44px; color: var(--bs-body-color); }
+.menu-enlace:hover { background: #fff; color: var(--bs-body-color); }
+.menu-enlace.active:hover { background: #24565d; color: #fff; }
+.menu-insignia { margin-left: auto; }
+.icono { display: inline-flex; flex: none; }
+.icono svg { width: 1.2em; height: 1.2em; }
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .menu-panel { flex-basis: 3.75rem; }
+  .menu-titulo, .menu-texto { display: none; }
+  .menu-grupo + .menu-grupo { border-top: 1px solid var(--bs-border-color); padding-top: .75rem; }
+  .menu-enlace { justify-content: center; position: relative; padding-inline: .5rem; min-width: 44px; }
+  .menu-enlace .icono svg { width: 1.4rem; height: 1.4rem; }
+  .menu-insignia { position: absolute; top: 0; right: 0; font-size: .65rem; }
+}
+@media (max-width: 767.98px) {
+  .panel-diseno { flex-direction: column; align-items: stretch; }
+  .menu-panel { flex: none; position: static; max-height: none; overflow: visible; }
+  .menu-boton { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 44px; background: #fff; }
+  .menu-boton:hover, .menu-boton[aria-expanded="true"] { background: var(--bs-primary); }
+  .menu-lista { display: none; margin-top: .5rem; padding: .5rem; background: #f8faf9; border: 1px solid var(--bs-border-color); border-radius: .5rem; }
+  .menu-lista.abierto { display: block; }
+}
 /* Barra superior de spa.html. */
 .barra-panel { background: var(--calafate); color: #fff; border-bottom: 3px solid var(--pampa); }
 .barra-panel .navbar-brand, .barra-panel a { color: #fff; }
