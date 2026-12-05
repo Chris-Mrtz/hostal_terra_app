@@ -40,6 +40,15 @@ const TEXTOS = {
     vDoc: "Use entre 5 y 20 letras o números.", vVencido: "El documento está vencido.", vArchivo: "Adjunte una foto o PDF de su documento.",
     vArchivoGrande: "El archivo es muy pesado (máximo {mb} MB).", vArchivoTipo: "Use una foto JPG o PNG, o un PDF.", vConsentimiento: "Debe aceptar para continuar.", vFirma: "Dibuje su firma para continuar.",
     vFecha: "Use una fecha válida.", revisePaso: "Revise los campos marcados.",
+    // servicios y pedidos
+    pestanas: { checkin: "Check-in", servicios: "Servicios", pedidos: "Mis pedidos" },
+    categoria: { ARTESANIA: "Artesanía", CAMPING: "Camping", CAFETERIA: "Cafetería" },
+    serviciosAyuda: "Lo que pida se confirma en recepción y se suma a la cuenta de su reserva.",
+    serviciosSoloVer: "Puede mirar el catálogo. Podrá pedir cuando recepción registre su llegada.",
+    sinServicios: "Por ahora no hay productos disponibles.", cantidad: "Cantidad", pedir: "Pedir", pidiendo: "Enviando…", agotado: "Agotado",
+    pedidoEnviado: "Pedido enviado: {nombre}. Recepción lo confirmará.", sinPedidos: "Todavía no ha hecho pedidos.", actualizar: "Actualizar",
+    estadoPedido: { PENDIENTE: "Por confirmar", CONFIRMADO: "Confirmado", DEVUELTO: "Devuelto", RECHAZADO: "Rechazado" },
+    cargandoLista: "Cargando…",
   },
   en: {
     idioma: "Language", paso: "Step {n} of {total}", siguiente: "Next", atras: "Back", comenzar: "Start", enviar: "Submit check-in", enviando: "Sending…",
@@ -69,6 +78,14 @@ const TEXTOS = {
     vDoc: "Use between 5 and 20 letters or numbers.", vVencido: "The document has expired.", vArchivo: "Attach a photo or PDF of your document.",
     vArchivoGrande: "The file is too large (maximum {mb} MB).", vArchivoTipo: "Use a JPG or PNG photo, or a PDF.", vConsentimiento: "You must accept to continue.", vFirma: "Draw your signature to continue.",
     vFecha: "Enter a valid date.", revisePaso: "Please review the highlighted fields.",
+    pestanas: { checkin: "Check-in", servicios: "Services", pedidos: "My orders" },
+    categoria: { ARTESANIA: "Handicrafts", CAMPING: "Camping", CAFETERIA: "Café" },
+    serviciosAyuda: "Reception confirms your order and adds it to your booking account.",
+    serviciosSoloVer: "You can browse the catalogue. Ordering opens once reception registers your arrival.",
+    sinServicios: "There are no products available right now.", cantidad: "Quantity", pedir: "Order", pidiendo: "Sending…", agotado: "Sold out",
+    pedidoEnviado: "Order sent: {nombre}. Reception will confirm it.", sinPedidos: "You have not ordered anything yet.", actualizar: "Refresh",
+    estadoPedido: { PENDIENTE: "Awaiting confirmation", CONFIRMADO: "Confirmed", DEVUELTO: "Returned", RECHAZADO: "Declined" },
+    cargandoLista: "Loading…",
   },
 };
 

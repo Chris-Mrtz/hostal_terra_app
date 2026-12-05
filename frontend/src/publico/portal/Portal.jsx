@@ -1,8 +1,14 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Consentimiento, Datos, Documento, Firma, Bienvenida, Revision } from "./Pasos.jsx";
-import { enviarCheckin, obtenerResumen } from "./portalApi.js";
+import { crearSolicitud, enviarCheckin, obtenerCatalogo, obtenerResumen, obtenerSolicitudes } from "./portalApi.js";
 import { correoValido, documentoValido, fechaValida, vencido } from "./validaciones.js";
 import { IDIOMAS, idiomaInicial, traductor } from "./i18n.js";
+
+// Se descargan solo si el huésped abre esas pestañas. Reciben todo por props: no deben importar módulos
+// del paquete principal (app.js), porque el navegador lo cargaría dos veces.
+const CatalogoHuesped = lazy(() => import("./CatalogoHuesped.jsx"));
+const PedidosHuesped = lazy(() => import("./PedidosHuesped.jsx"));
+const PESTANAS = ["checkin", "servicios", "pedidos"];
 
 const PASOS = ["datos", "documento", "consentimiento", "firma", "revision"];
 const CLAVES_DATOS = ["nombres", "apellidos", "nacionalidad", "email", "telefono", "hora_llegada_estimada"];
@@ -34,6 +40,8 @@ export default function Portal({ datos = {} }) {
   const [errores, setErrores] = useState({});
   const [errorGeneral, setErrorGeneral] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [pestana, setPestana] = useState("checkin");
+  const [catalogoAbierto, setCatalogoAbierto] = useState(false); // una vez abierto se conserva: no se vuelve a pedir
   const [resultado, setResultado] = useState(null);
 
   async function cargarResumen() {
@@ -47,6 +55,7 @@ export default function Portal({ datos = {} }) {
     try {
       const datosReserva = await obtenerResumen(token);
       setResumen(datosReserva);
+      if (datosReserva.puede_pedir) abrirPestana("servicios"); // ya alojado: lo útil son los pedidos
       setFormulario((anterior) => ({
         ...anterior,
         nombres: datosReserva.nombres || "",
@@ -91,6 +100,11 @@ export default function Portal({ datos = {} }) {
     window.addEventListener("beforeunload", prevenirSalida);
     return () => window.removeEventListener("beforeunload", prevenirSalida);
   }, [formulario, estado]);
+
+  function abrirPestana(nombre) {
+    setPestana(nombre);
+    if (nombre === "servicios") setCatalogoAbierto(true);
+  }
 
   function cambiarIdioma(evento) {
     setIdioma(evento.target.value);
@@ -287,7 +301,29 @@ export default function Portal({ datos = {} }) {
           </select>
         </label>
       </div>
-      {contenido}
+      {resumen && (
+        <ul className="nav nav-pills nav-fill mb-3" role="tablist">
+          {PESTANAS.map((nombre) => (
+            <li className="nav-item" key={nombre} role="presentation">
+              <button type="button" role="tab" aria-selected={pestana === nombre}
+                      className={`nav-link ${pestana === nombre ? "active" : ""}`} onClick={() => abrirPestana(nombre)}>
+                {t(`pestanas.${nombre}`)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* El formulario solo se oculta: así no se pierde lo escrito ni la firma al mirar el catálogo. */}
+      <div hidden={pestana !== "checkin"}>{contenido}</div>
+      <Suspense fallback={<div className="text-secondary" role="status">{t("cargandoLista")}</div>}>
+        {catalogoAbierto && (
+          <div hidden={pestana !== "servicios"}>
+            <CatalogoHuesped t={t} puedePedir={Boolean(resumen?.puede_pedir)}
+                             cargar={() => obtenerCatalogo(token)} pedir={(id, cantidad) => crearSolicitud(token, id, cantidad)} />
+          </div>
+        )}
+        {pestana === "pedidos" && <PedidosHuesped t={t} cargar={() => obtenerSolicitudes(token)} />}
+      </Suspense>
     </main>
   );
 }

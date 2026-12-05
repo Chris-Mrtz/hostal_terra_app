@@ -787,6 +787,7 @@ class PortalResumenView(PortalBaseView):
             "preregistro_completo": r.huesped.consentimiento_ley and r.huesped.tiene_documento,
             "checkin_digital_completo": CheckinDigital.objects.filter(reserva=r).exists(),
             "pide_firma": services_checkin.firma_en_portal(),
+            "puede_pedir": services.puede_pedir_servicios(r),
             "nombres": r.huesped.nombres,
             "apellidos": r.huesped.apellidos,
             "nacionalidad": r.huesped.nacionalidad,
@@ -822,6 +823,8 @@ class PortalSolicitudesView(PortalBaseView):
 
     def post(self, request, token):
         reserva = self.reserva(token)
+        if not services.puede_pedir_servicios(reserva):
+            raise Conflicto("Podrá pedir servicios cuando recepción registre su llegada.")
         datos = SolicitudPortalSerializer(data=request.data)
         datos.is_valid(raise_exception=True)
         if reserva.consumos.filter(estado=EstadoConsumo.PENDIENTE).count() >= 10:

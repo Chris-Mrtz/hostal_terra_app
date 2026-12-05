@@ -152,6 +152,11 @@ def reserva_desde_token(token: str) -> Reserva:
     return reserva
 
 
+def puede_pedir_servicios(reserva: Reserva) -> bool:
+    """RF-13: el catálogo se puede mirar con el enlace; pedir, solo con la llegada registrada en recepción."""
+    return reserva.estado_reserva == EstadoReserva.CHECKIN
+
+
 def aplicar_preregistro(reserva: Reserva, datos: dict) -> Huesped:
     """Completa los datos del huésped desde el portal (consentimiento + documento + escaneo)."""
     if reserva.estado_reserva not in (EstadoReserva.PENDIENTE, EstadoReserva.CONFIRMADA):

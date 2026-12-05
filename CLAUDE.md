@@ -219,8 +219,10 @@ llega una nueva), llegadas de hoy y solicitudes del portal. En Huéspedes, ADMIN
 
 El portal del huésped (`publico/portal/Portal.jsx`, ruta `/portal/<token>`, plantilla `portal.html`; `main.jsx` lo monta
 si la página trae `datos-portal`) es el check-in digital: datos, documento, consentimiento, firma y revisión.
-No usa sesión: el token firmado identifica la reserva y la API comprueba su vigencia. La API del portal también expone
-catálogo y solicitudes, pero esta pantalla todavía no los usa.
+No usa sesión: el token firmado identifica la reserva y la API comprueba su vigencia. Las pestañas Servicios y Mis pedidos
+(`CatalogoHuesped.jsx`, `PedidosHuesped.jsx`, carga diferida; reciben todo por props para no importar `app.js`) usan el
+catálogo y las solicitudes (RF-13). El catálogo se mira con el enlace; pedir exige reserva en `CHECKIN`
+(`services.puede_pedir_servicios`).
 
 ### Patrones de diseño (`gestion/patterns.py`)
 
