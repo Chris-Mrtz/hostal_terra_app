@@ -212,7 +212,9 @@ Los resultados, la matriz de casos de uso y el análisis están en
 3. Definir las variables: `DEBUG=False`, `SECRET_KEY`, `FIELD_ENCRYPTION_KEY`, `DATABASE_URL`,
    `ALLOWED_HOSTS` (dominio de Render), `NUM_PROXIES=1`, `BOOKING_WEBHOOK_SECRET` y
    `DJANGO_SUPERUSER_USERNAME` / `DJANGO_SUPERUSER_EMAIL` / `DJANGO_SUPERUSER_PASSWORD`.
-4. Opcionales: `CARGAR_DEMO=1` crea los datos de ejemplo en cada build; `ELIMINAR_DEMO=1` los borra.
+4. Check-in en línea: `PORTAL_BASE_URL` (URL HTTPS pública, obligatoria para el envío programado de enlaces),
+   `CONTACTO_PRIVACIDAD` (correo que figura en el consentimiento) y las `EMAIL_*` del proveedor de correo.
+5. Opcionales: `CARGAR_DEMO=1` crea los datos de ejemplo en cada build; `ELIMINAR_DEMO=1` los borra.
 
 `build.sh` instala las dependencias y ejecuta `collectstatic`, `migrate`, `createcachetable` y
 `createsuperuser --no-input` (lo omite si ya existe).
