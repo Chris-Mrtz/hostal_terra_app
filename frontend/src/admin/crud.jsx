@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { api, ErrorApi } from "../api.js";
 
 // Piezas comunes del CRUD en React: listado paginado, modal, campos y manejo de errores.
@@ -51,7 +51,7 @@ export function useEnvio() {
     } catch (e) {
       if (e.name === "AbortError") return false;
       const e2 = e instanceof ErrorApi ? e : new ErrorApi(0, { detail: "Error inesperado." });
-      setError({ texto: e2.message, campos: e2.campos });
+      setError({ texto: e2.message, campos: e2.campos, estado: e2.estado });
       return false;
     } finally {
       setEnviando(false);
@@ -79,7 +79,7 @@ export function Paginacion({ pagina, total, onCambiar }) {
   return (
     <nav aria-label="Paginación" className="d-flex justify-content-between align-items-center mt-2">
       <span className="small text-secondary">{total} registros · página {pagina} de {paginas}</span>
-      <div className="btn-group btn-group-sm">
+      <div className="acciones">
         <button className="btn btn-outline-secondary" disabled={pagina <= 1} onClick={() => onCambiar(pagina - 1)}>« Anterior</button>
         <button className="btn btn-outline-secondary" disabled={pagina >= paginas} onClick={() => onCambiar(pagina + 1)}>Siguiente »</button>
       </div>
@@ -87,8 +87,8 @@ export function Paginacion({ pagina, total, onCambiar }) {
   );
 }
 
-// Ventana modal con formulario. Escape cierra.
-export function Modal({ titulo, onCerrar, onEnviar, enviando, textoEnviar = "Guardar", grande, children }) {
+// Ventana modal con formulario. Escape cierra. `motivoDeshabilitado` bloquea el envío y explica por qué junto al botón.
+export function Modal({ titulo, onCerrar, onEnviar, enviando, textoEnviar = "Guardar", grande, pantallaCompleta, motivoDeshabilitado, children }) {
   useEffect(() => {
     const esc = (e) => e.key === "Escape" && onCerrar();
     window.addEventListener("keydown", esc);
@@ -96,7 +96,7 @@ export function Modal({ titulo, onCerrar, onEnviar, enviando, textoEnviar = "Gua
   }, [onCerrar]);
   return (
     <div className="modal d-block modal-fondo" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
-      <div className={`modal-dialog ${grande ? "modal-lg" : ""}`}>
+      <div className={`modal-dialog ${grande ? "modal-lg" : ""} ${pantallaCompleta ? "modal-fullscreen-lg-down" : ""}`}>
         <form className="modal-content" onSubmit={onEnviar} noValidate>
           <div className="modal-header">
             <h2 className="modal-title fs-5" id="modal-titulo">{titulo}</h2>
@@ -104,10 +104,52 @@ export function Modal({ titulo, onCerrar, onEnviar, enviando, textoEnviar = "Gua
           </div>
           <div className="modal-body">{children}</div>
           <div className="modal-footer">
+            {motivoDeshabilitado && <p className="small text-secondary me-auto mb-0" id="modal-motivo" role="status">{motivoDeshabilitado}</p>}
             <button type="button" className="btn btn-outline-secondary" onClick={onCerrar}>Cancelar</button>
-            <button type="submit" className="btn btn-primary" disabled={enviando}>{enviando ? "Guardando…" : textoEnviar}</button>
+            <button type="submit" className="btn btn-primary" disabled={enviando || !!motivoDeshabilitado}
+                    aria-describedby={motivoDeshabilitado ? "modal-motivo" : undefined}>{enviando ? "Guardando…" : textoEnviar}</button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+}
+
+// Confirmación de una acción destructiva. El foco parte en «Volver» y regresa a donde estaba al cerrar.
+// Si el servidor la rechaza (p. ej. 409: hay registros asociados), muestra su motivo y no deja insistir.
+export function ConfirmarModal({ titulo, textoConfirmar, onConfirmar, onCerrar, children }) {
+  const { enviando, error, ejecutar } = useEnvio();
+  const volver = useRef(null);
+  useEffect(() => {
+    const previo = document.activeElement;
+    volver.current?.focus();
+    return () => { if (previo?.isConnected) previo.focus(); };
+  }, []);
+  useEffect(() => {
+    const esc = (e) => e.key === "Escape" && !enviando && onCerrar();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [enviando, onCerrar]);
+  const rechazada = error?.estado === 409;
+
+  return (
+    <div className="modal d-block modal-fondo" role="alertdialog" aria-modal="true" aria-labelledby="confirmar-titulo" aria-describedby="confirmar-texto">
+      <div className="modal-dialog modal-dialog-centered">
+        <div className="modal-content">
+          <div className="modal-header">
+            <h2 className="modal-title fs-5" id="confirmar-titulo">{titulo}</h2>
+          </div>
+          <div className="modal-body">
+            <div id="confirmar-texto">{children}</div>
+            {error && <div className="mt-3"><Alerta>{rechazada && <strong>El servidor no lo permite: </strong>}{error.texto}</Alerta></div>}
+          </div>
+          <div className="modal-footer gap-3">
+            <button ref={volver} type="button" className="btn btn-outline-secondary" onClick={onCerrar} disabled={enviando}>Volver</button>
+            <button type="button" className="btn btn-danger" onClick={() => ejecutar(onConfirmar)} disabled={enviando || rechazada}>
+              {enviando ? "Procesando…" : textoConfirmar}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -56,7 +56,7 @@ export default function Calendario({ inicio, datos, seleccion, onElegirDia, onMo
   return (
     <div className="card">
       <div className="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
-        <div className="btn-group btn-group-sm" role="group" aria-label="Navegar calendario">
+        <div className="acciones" role="group" aria-label="Navegar calendario">
           <button className="btn btn-outline-secondary" onClick={() => onMover(-7)}>« 7 días</button>
           <button className="btn btn-outline-secondary" onClick={() => onMover(0)}>Hoy</button>
           <button className="btn btn-outline-secondary" onClick={() => onMover(7)}>7 días »</button>

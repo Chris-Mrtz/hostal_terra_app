@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api, ErrorApi } from "../api.js";
-import { Alerta, Cargando, Casilla, Entrada, Modal, Paginacion, Selector, SelectorHuesped, useDebounce, useEnvio, useListado } from "./crud.jsx";
+import { Alerta, Cargando, Casilla, ConfirmarModal, Entrada, Modal, Paginacion, Selector, SelectorHuesped, useDebounce, useEnvio, useListado } from "./crud.jsx";
 import { clp, larga, noches, sumarDias } from "../fechas.js";
 import { DialogoCheckin, DialogoCheckout } from "./Recepcion.jsx";
 import EnlaceCheckin from "../publico/EnlaceCheckin.jsx";
@@ -26,6 +26,7 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
   const [checkin, setCheckin] = useState(null);
   const [enlaceCheckin, setEnlaceCheckin] = useState(null);
   const [checkout, setCheckout] = useState(null);
+  const [porConfirmar, setPorConfirmar] = useState(null); // null | { accion: "cancelar" | "eliminar", reserva }
   const q = useDebounce(busqueda);
   const rangoInvertido = Boolean(desde && hasta && desde > hasta);
   useEffect(() => setPagina(1), [q, estado, canal, desde, hasta]);
@@ -38,23 +39,34 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
   const hayFiltros = Boolean(busqueda || estado || canal || desde || hasta);
   const limpiarFiltros = () => { setBusqueda(""); setEstado(""); setCanal(""); setDesde(""); setHasta(""); };
 
+  function trasAccion(ok) {
+    setMensaje({ tipo: "success", texto: ok });
+    if (results.length === 1 && pagina > 1) setPagina(pagina - 1);
+    recargar();
+    onCambio?.();
+  }
   async function ejecutar(fn, ok) {
     setMensaje(null);
     try {
       await fn();
-      setMensaje({ tipo: "success", texto: ok });
-      if (results.length === 1 && pagina > 1) setPagina(pagina - 1);
-      recargar();
-      onCambio?.();
+      trasAccion(ok);
     } catch (e) {
       if (e.name !== "AbortError") setMensaje({ tipo: "danger", texto: e.message });
     }
   }
   const confirmar = (r) => ejecutar(() => api(`/api/reservas/${r.id}/confirmar/`, { metodo: "POST" }), `Reserva ${r.codigo_reserva} confirmada.`);
-  const cancelar = (r) => window.confirm(`¿Cancelar la reserva ${r.codigo_reserva}? Se liberan las fechas de la habitación.`)
-    && ejecutar(() => api(`/api/reservas/${r.id}/cancelar/`, { metodo: "POST" }), `Reserva ${r.codigo_reserva} cancelada.`);
-  const eliminar = (r) => window.confirm(`¿Eliminar definitivamente la reserva ${r.codigo_reserva}? Esta acción no se puede deshacer.`)
-    && ejecutar(() => api(`/api/reservas/${r.id}/`, { metodo: "DELETE" }), `Reserva ${r.codigo_reserva} eliminada.`);
+  const ACCIONES = {
+    cancelar: { titulo: "Cancelar reserva", boton: "Cancelar la reserva", texto: "Se liberan las fechas de la habitación.", hecho: "cancelada", ruta: (r) => `/api/reservas/${r.id}/cancelar/`, metodo: "POST" },
+    eliminar: { titulo: "Eliminar reserva", boton: "Eliminar definitivamente", texto: "Esta acción no se puede deshacer.", hecho: "eliminada", ruta: (r) => `/api/reservas/${r.id}/`, metodo: "DELETE" },
+  };
+  const pedirConfirmacion = (accion, reserva) => { setMensaje(null); setPorConfirmar({ accion, reserva }); };
+  async function confirmarPendiente() {
+    const { accion, reserva } = porConfirmar;
+    const a = ACCIONES[accion];
+    await api(a.ruta(reserva), { metodo: a.metodo });
+    setPorConfirmar(null);
+    trasAccion(`Reserva ${reserva.codigo_reserva} ${a.hecho}.`);
+  }
 
   return (
     <section aria-labelledby="t-reservas">
@@ -101,7 +113,7 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
       <div className="table-responsive bg-white border rounded">
         <table className="table table-sm table-hover align-middle mb-0">
           <thead className="table-light">
-            <tr><th>Código</th><th>Huésped</th><th>Hab.</th><th>Llegada</th><th>Salida</th><th className="text-end">Noches</th><th>Canal</th><th>Estado</th><th className="text-end">Acciones</th></tr>
+            <tr><th>Código</th><th>Huésped</th><th>Hab.</th><th>Llegada</th><th>Salida</th><th className="text-end">Noches</th><th>Canal</th><th>Estado</th><th className="text-end col-acciones">Acciones</th></tr>
           </thead>
           <tbody>
             {results.map((r) => (
@@ -117,8 +129,8 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
                 <td className="text-end">{r.noches}</td>
                 <td>{NOMBRE_CANAL[r.canal_origen] || r.canal_origen}</td>
                 <td><span className={`badge ${INSIGNIA[r.estado_reserva]}`}>{NOMBRE_ESTADO[r.estado_reserva]}</span></td>
-                <td className="text-end text-nowrap">
-                  <div className="btn-group btn-group-sm">
+                <td>
+                  <div className="acciones justify-content-end">
                     {onVerCuenta && <button className="btn btn-outline-secondary" onClick={() => onVerCuenta(r.id)} aria-label={`Cuenta de la reserva ${r.codigo_reserva}`}>Cuenta</button>}
                     {EDITABLES.includes(r.estado_reserva) && <button className="btn btn-outline-primary" onClick={() => setEditando(r)} aria-label={`Editar reserva ${r.codigo_reserva}`}>Editar</button>}
                     {r.estado_reserva === "PENDIENTE" && <button className="btn btn-outline-success" onClick={() => confirmar(r)} aria-label={`Confirmar reserva ${r.codigo_reserva}`}>Confirmar</button>}
@@ -129,8 +141,8 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
                       </button>
                     )}
                     {r.estado_reserva === "CHECKIN" && <button className="btn btn-outline-primary" onClick={() => setCheckout(r)} aria-label={`Check-out de la reserva ${r.codigo_reserva}`}>Check-out</button>}
-                    {["PENDIENTE", "CONFIRMADA"].includes(r.estado_reserva) && <button className="btn btn-outline-warning" onClick={() => cancelar(r)} aria-label={`Cancelar reserva ${r.codigo_reserva}`}>Cancelar</button>}
-                    {esAdmin && r.estado_reserva === "CANCELADA" && <button className="btn btn-outline-danger" onClick={() => eliminar(r)} aria-label={`Eliminar reserva ${r.codigo_reserva}`}>Eliminar</button>}
+                    {["PENDIENTE", "CONFIRMADA"].includes(r.estado_reserva) && <button className="btn btn-outline-warning accion-separada" onClick={() => pedirConfirmacion("cancelar", r)} aria-label={`Cancelar reserva ${r.codigo_reserva}`}>Cancelar</button>}
+                    {esAdmin && r.estado_reserva === "CANCELADA" && <button className="btn btn-outline-danger accion-separada" onClick={() => pedirConfirmacion("eliminar", r)} aria-label={`Eliminar reserva ${r.codigo_reserva}`}>Eliminar</button>}
                   </div>
                 </td>
               </tr>
@@ -143,6 +155,13 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
       <Paginacion pagina={pagina} total={count} onCambiar={setPagina} />
       {!esAdmin && <p className="small text-secondary mt-2 mb-0">Solo la administradora puede eliminar reservas (únicamente las canceladas).</p>}
 
+      {porConfirmar && (
+        <ConfirmarModal titulo={`${ACCIONES[porConfirmar.accion].titulo} ${porConfirmar.reserva.codigo_reserva}`}
+          textoConfirmar={ACCIONES[porConfirmar.accion].boton} onConfirmar={confirmarPendiente} onCerrar={() => setPorConfirmar(null)}>
+          <p className="mb-1"><strong>{porConfirmar.reserva.huesped_nombre}</strong> · Hab. {porConfirmar.reserva.habitacion_numero} · {larga(porConfirmar.reserva.fecha_inicio)} → {larga(porConfirmar.reserva.fecha_fin)}</p>
+          <p className="mb-0">{ACCIONES[porConfirmar.accion].texto}</p>
+        </ConfirmarModal>
+      )}
       {checkin && <DialogoCheckin reserva={checkin} onCerrar={() => setCheckin(null)}
         onListo={(texto) => { setCheckin(null); setMensaje({ tipo: "success", texto }); recargar(); onCambio?.(); }} />}
       {enlaceCheckin && <EnlaceCheckin reservaId={enlaceCheckin.id} codigo={enlaceCheckin.codigo_reserva}

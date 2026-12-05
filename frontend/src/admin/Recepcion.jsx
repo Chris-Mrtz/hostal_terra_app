@@ -58,7 +58,7 @@ export default function PanelDia({ onVerCuenta, onCambio }) {
       <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
         <h1 className="h4 mb-0" id="t-panel">Panel del día {datos && <span className="text-secondary fs-6">· {larga(datos.fecha)}</span>}</h1>
         <div className="small text-secondary">
-          Actualizado {actualizado} <button className="btn btn-sm btn-outline-secondary ms-2" onClick={recargar}>Actualizar</button>
+          Actualizado {actualizado} <button className="btn btn-outline-secondary ms-2" onClick={recargar}>Actualizar</button>
         </div>
       </div>
 
@@ -95,9 +95,9 @@ export default function PanelDia({ onVerCuenta, onCambio }) {
                 {habitaciones.length ? (
                   <ul className="list-group list-group-flush">
                     {habitaciones.map((h) => (
-                      <li key={h.id} className="list-group-item d-flex justify-content-between align-items-center">
+                      <li key={h.id} className="list-group-item acciones justify-content-between align-items-center">
                         <span>Hab. {h.numero} <span className={`badge ms-1 ${LIMPIEZA[h.estado_limpieza]?.[1]}`}>{LIMPIEZA[h.estado_limpieza]?.[0]}</span></span>
-                        {h.estado_limpieza === "SUCIA" && <button className="btn btn-sm btn-outline-success" onClick={() => marcarLimpia(h)}>Marcar limpia</button>}
+                        {h.estado_limpieza === "SUCIA" && <button className="btn btn-outline-success" onClick={() => marcarLimpia(h)}>Marcar limpia</button>}
                       </li>
                     ))}
                   </ul>
@@ -160,8 +160,8 @@ function TablaReservas({ titulo, filas, vacio, accion, onVerCuenta }) {
                   <td>{r.habitacion_numero}</td>
                   <td>{r.huesped_nombre}<div className="small text-secondary">{r.codigo_reserva} · {r.cantidad_huespedes} pers.</div></td>
                   <td className="text-nowrap small">{larga(r.fecha_inicio)} → {larga(r.fecha_fin)}</td>
-                  <td className="text-end">
-                    <div className="btn-group btn-group-sm">
+                  <td>
+                    <div className="acciones justify-content-end">
                       {onVerCuenta && <button className="btn btn-outline-secondary" onClick={() => onVerCuenta(r.id)} aria-label={`Cuenta de ${r.codigo_reserva}`}>Cuenta</button>}
                       {accion(r)}
                     </div>
@@ -207,10 +207,16 @@ export function DialogoCheckin({ reserva, onCerrar, onListo }) {
     });
   }
 
+  // Solo guía a quien atiende: el servidor vuelve a validar todo al registrar.
+  const motivo = errorCarga ? "No se pudieron cargar los requisitos."
+    : !detalle ? "Cargando requisitos…"
+    : faltan.length ? `Falta: ${faltan.join(", ")}.`
+    : !firma ? "Falta la firma del huésped." : "";
+
   async function enviar(e) {
     e.preventDefault();
+    if (motivo) return;
     await ejecutar(async () => {
-      if (!firma) throw new Error("Falta la firma del huésped.");
       const fd = new FormData();
       fd.append("firma", firma, "firma.png");
       const r = await api(`/api/reservas/${reserva.id}/checkin/`, { metodo: "POST", cuerpo: fd });
@@ -220,7 +226,7 @@ export function DialogoCheckin({ reserva, onCerrar, onListo }) {
 
   return (
     <Modal titulo={`Check-in · ${reserva.codigo_reserva}`} onCerrar={onCerrar} onEnviar={enviar} enviando={enviando}
-           textoEnviar="Registrar check-in" grande>
+           textoEnviar="Registrar check-in" grande pantallaCompleta motivoDeshabilitado={motivo}>
       {errorCarga && <Alerta>{errorCarga}</Alerta>}
       {!detalle && !errorCarga && <Cargando />}
       {detalle && (
@@ -268,6 +274,7 @@ export function DialogoCheckin({ reserva, onCerrar, onListo }) {
 function PadFirma({ onCambio }) {
   const lienzo = useRef(null);
   const dibujando = useRef(false);
+  const hayTrazo = useRef(false); // un toque sin trazo no es una firma
   const [vacio, setVacio] = useState(true);
 
   useEffect(() => {
@@ -302,11 +309,13 @@ function PadFirma({ onCambio }) {
     const ctx = lienzo.current.getContext("2d");
     ctx.lineTo(...punto(e));
     ctx.stroke();
+    hayTrazo.current = true;
     setVacio(false);
   };
   const fin = () => {
     if (!dibujando.current) return;
     dibujando.current = false;
+    if (!hayTrazo.current) return;
     lienzo.current.toBlob((b) => onCambio(b), "image/png");
   };
   const limpiar = () => {
@@ -317,6 +326,7 @@ function PadFirma({ onCambio }) {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.restore();
+    hayTrazo.current = false;
     setVacio(true);
     onCambio(null);
   };
@@ -327,7 +337,7 @@ function PadFirma({ onCambio }) {
               onPointerDown={inicio} onPointerMove={mover} onPointerUp={fin} onPointerLeave={fin} onPointerCancel={fin} />
       <div className="d-flex justify-content-between align-items-center mt-1">
         <span className="small text-secondary">{vacio ? "Sin firma." : "Firma capturada."}</span>
-        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={limpiar} disabled={vacio}>Borrar firma</button>
+        <button type="button" className="btn btn-outline-secondary" onClick={limpiar} disabled={vacio}>Borrar firma</button>
       </div>
     </div>
   );
