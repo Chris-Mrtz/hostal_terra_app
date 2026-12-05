@@ -54,7 +54,7 @@ export default function MenuLateral({ activa, esAdmin, insignias }) {
             <ul className="nav nav-pills flex-column">
               {g.opciones.map(([id, texto, svg]) => {
                 const aviso = insignias[id]?.n > 0 ? insignias[id] : null;
-                const nombre = aviso ? `${texto}, ${aviso.n} ${aviso.texto}` : texto;
+                const nombre = aviso ? `${texto}, ${aviso.texto}: ${aviso.n}` : texto;
                 return (
                   <li className="nav-item" key={id}>
                     <Link to={rutaDe(id, esAdmin)} className={`nav-link menu-enlace ${activa === id ? "active" : ""}`}

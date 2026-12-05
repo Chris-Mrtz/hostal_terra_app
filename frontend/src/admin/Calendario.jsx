@@ -1,12 +1,17 @@
-import React from "react";
-import { aFecha, corta, diaSemana, hoyISO, sumarDias } from "../fechas.js";
+import React, { useState } from "react";
+import { Link } from "react-router-dom";
+import { Dialogo } from "./crud.jsx";
+import { aFecha, corta, diaSemana, hoyISO, larga, noches, sumarDias } from "../fechas.js";
 
 export const DIAS_VENTANA = 14;
 const ETIQUETA = { BOOKING: "B", DIRECTA: "D", WEB: "W" };
+const CANAL = { BOOKING: "Booking.com", DIRECTA: "Directa", WEB: "Web" };
+const ESTADO = { PENDIENTE: "Pendiente", CONFIRMADA: "Confirmada", CHECKIN: "Alojado (check-in)" };
 
 // Calendario único por habitación (RF-02): filas = habitaciones, columnas = noches.
 // Una reserva [fecha_inicio, fecha_fin) ocupa las noches; el día de salida queda libre.
-export default function Calendario({ inicio, datos, seleccion, onElegirDia, onMover, cargando }) {
+export default function Calendario({ inicio, datos, seleccion, onElegirDia, onMover, onVerCuenta, cargando }) {
+  const [abierta, setAbierta] = useState(null); // reserva cuyo detalle se muestra
   const hoy = hoyISO();
   const dias = Array.from({ length: DIAS_VENTANA }, (_, i) => sumarDias(inicio, i));
   const { desde, hasta } = seleccion;
@@ -22,9 +27,11 @@ export default function Calendario({ inicio, datos, seleccion, onElegirDia, onMo
         let span = 1;
         while (i + span < dias.length && dias[i + span] < r.fecha_fin) span++;
         celdas.push(
-          <td key={d} colSpan={span} className={`res ${r.canal} ${r.estado}`}
-              title={`${r.codigo} · ${r.huesped} · ${r.cantidad_huespedes} huésp. · ${r.estado} · ${r.canal}`}>
-            {ETIQUETA[r.canal]} {span > 1 ? r.huesped : ""}
+          <td key={d} colSpan={span} className={`res ${r.canal} ${r.estado}`}>
+            <button type="button" className="res-boton" onClick={() => setAbierta({ ...r, habitacion_numero: h.numero })}
+                    aria-label={`Ver reserva ${r.codigo} de ${r.huesped}, habitación ${h.numero}, ${ESTADO[r.estado] || r.estado}, canal ${CANAL[r.canal] || r.canal}`}>
+              {ETIQUETA[r.canal]} {span > 1 ? r.huesped : ""}
+            </button>
           </td>
         );
         i += span;
@@ -84,8 +91,31 @@ export default function Calendario({ inicio, datos, seleccion, onElegirDia, onMo
         </table>
       </div>
       <div className="card-footer small text-secondary">
-        Haga clic en la noche de llegada y luego en el día de salida. Rayado = reserva pendiente de confirmar.
+        Haga clic en la noche de llegada y luego en el día de salida. Toque una reserva para ver su detalle. Rayado = pendiente de confirmar.
       </div>
+      {abierta && <DetalleReserva reserva={abierta} onCerrar={() => setAbierta(null)} onVerCuenta={onVerCuenta} />}
     </div>
+  );
+}
+
+function DetalleReserva({ reserva: r, onCerrar, onVerCuenta }) {
+  const datos = [
+    ["Huésped", r.huesped], ["Habitación", r.habitacion_numero], ["Llegada", larga(r.fecha_inicio)], ["Salida", larga(r.fecha_fin)],
+    ["Noches", noches(r.fecha_inicio, r.fecha_fin)], ["Personas", r.cantidad_huespedes], ["Estado", ESTADO[r.estado] || r.estado], ["Canal", CANAL[r.canal] || r.canal],
+  ];
+  return (
+    <Dialogo titulo={`Reserva ${r.codigo}`} onCerrar={onCerrar} pie={
+      <>
+        <button data-foco type="button" className="btn btn-outline-secondary" onClick={onCerrar}>Cerrar</button>
+        {onVerCuenta && <button type="button" className="btn btn-outline-primary" onClick={() => { onCerrar(); onVerCuenta(r.id); }}>Ver cuenta</button>}
+        <Link className="btn btn-primary" to={`/app/reservas?buscar=${encodeURIComponent(r.codigo)}`}>Abrir en Reservas</Link>
+      </>
+    }>
+      <dl className="row mb-0">
+        {datos.map(([nombre, valor]) => (
+          <React.Fragment key={nombre}><dt className="col-4">{nombre}</dt><dd className="col-8">{valor}</dd></React.Fragment>
+        ))}
+      </dl>
+    </Dialogo>
   );
 }

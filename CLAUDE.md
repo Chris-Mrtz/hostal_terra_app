@@ -221,6 +221,12 @@ no entra al arqueo de caja porque `Pago` exige reserva. `publico/EnlaceCheckin.j
 firmado del portal. El menú muestra alertas (RF-19) consultadas cada 60 s: reservas pendientes (aviso si
 llega una nueva), llegadas de hoy y solicitudes del portal. En Huéspedes, ADMIN puede anonimizar (RF-22).
 
+Diseño del panel: el menú lateral agrupado está en `admin/MenuLateral.jsx` (iconos en tablet, desplegable en móvil);
+`/app` abre el calendario a ADMIN y el panel del día a recepción. La paleta se limita a `<html class="tema-panel">`
+(`spa.html`, login y registro) porque `estilos.css` también lo cargan el sitio público y el portal. Acciones táctiles
+con la clase `acciones` (44 px); confirmaciones con `ConfirmarModal`, diálogos con `Dialogo` y resultados con
+`AvisoFlotante` (en `crud.jsx`). Los iconos se importan uno a uno (`bootstrap-icons/icons/x.svg?raw`).
+
 El portal del huésped (`publico/portal/Portal.jsx`, ruta `/portal/<token>`, plantilla `portal.html`; `main.jsx` lo monta
 si la página trae `datos-portal`) es el check-in digital: datos, documento, consentimiento, firma y revisión.
 No usa sesión: el token firmado identifica la reserva y la API comprueba su vigencia. Las pestañas Servicios y Mis pedidos

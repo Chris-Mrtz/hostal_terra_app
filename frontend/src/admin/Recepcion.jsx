@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
-import { Alerta, Cargando, Modal, useEnvio } from "./crud.jsx";
+import { Link } from "react-router-dom";
+import { Alerta, AvisoFlotante, Cargando, Casilla, Modal, useEnvio } from "./crud.jsx";
+import Icono from "./Icono.jsx";
+import iconoLlegadas from "bootstrap-icons/icons/box-arrow-in-right.svg?raw";
+import iconoSalidas from "bootstrap-icons/icons/box-arrow-right.svg?raw";
+import iconoAlojados from "bootstrap-icons/icons/house-check.svg?raw";
+import iconoErrores from "bootstrap-icons/icons/exclamation-triangle.svg?raw";
 import { larga } from "../fechas.js";
 import { dinero, fechaHora } from "../formatos.js";
 
@@ -11,7 +17,15 @@ import { dinero, fechaHora } from "../formatos.js";
 const REFRESCO_MS = 60000; // mismo criterio que el calendario (RNF-04)
 const LIMPIEZA = { LIMPIA: ["Limpia", "text-bg-success"], SUCIA: ["Por limpiar", "text-bg-warning"], MANTENIMIENTO: ["Mantenimiento", "text-bg-danger"] };
 
-export default function PanelDia({ onVerCuenta, onCambio }) {
+// Lleva a una sección del propio panel y le entrega el foco.
+function irA(id) {
+  const el = document.getElementById(id);
+  const sinMovimiento = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  el?.scrollIntoView({ behavior: sinMovimiento ? "auto" : "smooth", block: "start" });
+  el?.focus({ preventScroll: true });
+}
+
+export default function PanelDia({ esAdmin, onVerCuenta, onCambio }) {
   const [datos, setDatos] = useState(null);
   const [habitaciones, setHabitaciones] = useState([]);
   const [sync, setSync] = useState({ errores: 0, ultimos: [] });
@@ -42,7 +56,7 @@ export default function PanelDia({ onVerCuenta, onCambio }) {
   }, [tick]);
 
   const recargar = () => setTick((n) => n + 1);
-  const listo = (texto) => { setCheckin(null); setCheckout(null); setMensaje(texto); recargar(); onCambio?.(); };
+  const listo = (texto, tipo = "success") => { setCheckin(null); setCheckout(null); setMensaje({ tipo, texto }); recargar(); onCambio?.(); };
 
   async function marcarLimpia(h) {
     try {
@@ -62,35 +76,37 @@ export default function PanelDia({ onVerCuenta, onCambio }) {
         </div>
       </div>
 
-      {mensaje && <Alerta tipo="success" onCerrar={() => setMensaje(null)}>{mensaje}</Alerta>}
+      <AvisoFlotante aviso={mensaje} onCerrar={() => setMensaje(null)} />
       {error && <Alerta onCerrar={() => setError("")}>No se pudo cargar el panel: {error}</Alerta>}
 
       {datos && (
         <>
           <div className="row g-2 mb-3" role="list" aria-label="Resumen del día">
-            <Indicador titulo="Llegadas de hoy" valor={datos.totales.llegadas} />
-            <Indicador titulo="Salidas pendientes" valor={datos.totales.salidas} />
-            <Indicador titulo="Huéspedes alojados" valor={datos.alojados.length} />
-            <Indicador titulo="Errores de sincronización" valor={sync.errores} alerta={sync.errores > 0} />
+            <Indicador titulo="Llegadas de hoy" valor={datos.totales.llegadas} icono={iconoLlegadas} onClick={() => irA("sec-llegadas")} />
+            <Indicador titulo="Salidas pendientes" valor={datos.totales.salidas} icono={iconoSalidas} onClick={() => irA("sec-salidas")} />
+            <Indicador titulo="Huéspedes alojados" valor={datos.alojados.length} icono={iconoAlojados} onClick={() => irA("sec-alojados")} />
+            {/* Auditoría es solo de la administradora; recepción baja al resumen de sincronización. */}
+            <Indicador titulo="Errores de sincronización" valor={sync.errores} icono={iconoErrores} alerta={sync.errores > 0}
+              {...(esAdmin ? { a: "/app/auditoria?pestana=sincronizacion" } : { onClick: () => irA("sec-sync") })} />
           </div>
 
           <div className="row g-3">
-            <div className="col-lg-6">
-              <TablaReservas titulo="Llegadas de hoy" vacio="No hay llegadas pendientes para hoy." filas={datos.llegadas}
+            <div className="col-xxl-6">
+              <TablaReservas id="sec-llegadas" titulo="Llegadas de hoy" vacio="No hay llegadas pendientes para hoy." filas={datos.llegadas}
                 accion={(r) => <button className="btn btn-success" onClick={() => setCheckin(r)} aria-label={`Check-in de ${r.codigo_reserva}`}>Check-in</button>}
                 onVerCuenta={onVerCuenta} />
             </div>
-            <div className="col-lg-6">
-              <TablaReservas titulo="Salidas (hoy o atrasadas)" vacio="No hay salidas pendientes." filas={datos.salidas}
+            <div className="col-xxl-6">
+              <TablaReservas id="sec-salidas" titulo="Salidas (hoy o atrasadas)" vacio="No hay salidas pendientes." filas={datos.salidas}
                 accion={(r) => <button className="btn btn-primary" onClick={() => setCheckout(r)} aria-label={`Check-out de ${r.codigo_reserva}`}>Check-out</button>}
                 onVerCuenta={onVerCuenta} />
             </div>
-            <div className="col-lg-6">
-              <TablaReservas titulo="Huéspedes alojados" vacio="No hay huéspedes alojados." filas={datos.alojados}
+            <div className="col-xxl-6">
+              <TablaReservas id="sec-alojados" titulo="Huéspedes alojados" vacio="No hay huéspedes alojados." filas={datos.alojados}
                 accion={(r) => <button className="btn btn-outline-primary" onClick={() => setCheckout(r)} aria-label={`Check-out de ${r.codigo_reserva}`}>Check-out</button>}
                 onVerCuenta={onVerCuenta} />
             </div>
-            <div className="col-lg-6">
+            <div className="col-xxl-6">
               <Tarjeta titulo="Habitaciones por preparar">
                 {habitaciones.length ? (
                   <ul className="list-group list-group-flush">
@@ -103,7 +119,7 @@ export default function PanelDia({ onVerCuenta, onCambio }) {
                   </ul>
                 ) : <p className="text-secondary small mb-0">Todas las habitaciones están limpias.</p>}
               </Tarjeta>
-              <Tarjeta titulo="Sincronización con Booking.com">
+              <Tarjeta id="sec-sync" titulo="Sincronización con Booking.com">
                 {sync.ultimos.length ? (
                   <ul className="list-group list-group-flush small">
                     {sync.ultimos.map((l) => (
@@ -127,29 +143,34 @@ export default function PanelDia({ onVerCuenta, onCambio }) {
   );
 }
 
-function Indicador({ titulo, valor, alerta }) {
+function Indicador({ titulo, valor, icono, alerta, a, onClick }) {
+  const clase = `indicador border rounded p-2 bg-white h-100 w-100 text-start ${alerta ? "border-danger" : ""}`;
+  const contenido = (
+    <>
+      <span className="d-flex gap-2 align-items-center small text-secondary"><Icono svg={icono} />{titulo}</span>
+      <span className={`d-block fs-4 fw-semibold ${alerta ? "text-danger" : ""}`}>{valor}</span>
+    </>
+  );
   return (
     <div className="col-6 col-md-3" role="listitem">
-      <div className={`border rounded p-2 bg-white h-100 ${alerta ? "border-danger" : ""}`}>
-        <div className="small text-secondary">{titulo}</div>
-        <div className={`fs-4 fw-semibold ${alerta ? "text-danger" : ""}`}>{valor}</div>
-      </div>
+      {a ? <Link to={a} className={`d-block text-decoration-none text-body ${clase}`}>{contenido}</Link>
+         : <button type="button" className={clase} onClick={onClick}>{contenido}</button>}
     </div>
   );
 }
 
-function Tarjeta({ titulo, children }) {
+function Tarjeta({ id, titulo, children }) {
   return (
-    <div className="border rounded bg-white mb-3">
+    <div id={id} tabIndex={id ? -1 : undefined} className="border rounded bg-white mb-3">
       <h2 className="fs-6 px-3 py-2 mb-0 border-bottom bg-body-tertiary">{titulo}</h2>
       <div className="p-2">{children}</div>
     </div>
   );
 }
 
-function TablaReservas({ titulo, filas, vacio, accion, onVerCuenta }) {
+function TablaReservas({ id, titulo, filas, vacio, accion, onVerCuenta }) {
   return (
-    <Tarjeta titulo={`${titulo} (${filas.length})`}>
+    <Tarjeta id={id} titulo={`${titulo} (${filas.length})`}>
       {filas.length ? (
         <div className="table-responsive">
           <table className="table table-sm align-middle mb-0">
@@ -354,18 +375,32 @@ export function DialogoCheckout({ reserva, onCerrar, onListo, onVerCuenta }) {
   }, [reserva.id]);
 
   const saldo = Number(detalle?.saldo?.saldo || 0);
+  const [porLimpiar, setPorLimpiar] = useState(true);
 
+  // El servidor ya deja la habitación «por limpiar» al registrar la salida (nunca pisa un mantenimiento).
+  // Si se desmarca la casilla, vuelve a «Limpia» solo si lo estaba antes.
   async function enviar(e) {
     e.preventDefault();
+    if (!detalle) return;
     await ejecutar(async () => {
+      const habitacion = `/api/habitaciones/${detalle.habitacion}/`;
+      const antes = porLimpiar ? null : (await api(habitacion)).estado_limpieza;
       const r = await api(`/api/reservas/${reserva.id}/checkout/`, { metodo: "POST" });
-      onListo(`Check-out registrado: ${r.huesped_nombre}, habitación ${r.habitacion_numero}.`);
+      const hecho = `Check-out registrado: ${r.huesped_nombre}, habitación ${r.habitacion_numero}.`;
+      if (antes === "SUCIA") return onListo(`${hecho} La habitación sigue «por limpiar», como antes de la salida.`);
+      if (antes !== "LIMPIA") return onListo(hecho);
+      try {
+        await api(`${habitacion}estado-limpieza/`, { metodo: "POST", cuerpo: { estado_limpieza: "LIMPIA" } });
+        onListo(`${hecho} La habitación se mantiene como limpia.`);
+      } catch (err) { // la salida ya quedó registrada: no se reintenta
+        onListo(`${hecho} La habitación quedó «por limpiar» porque no se pudo cambiar: ${err.message}`, "warning");
+      }
     });
   }
 
   return (
     <Modal titulo={`Check-out · ${reserva.codigo_reserva}`} onCerrar={onCerrar} onEnviar={enviar} enviando={enviando}
-           textoEnviar="Registrar check-out">
+           textoEnviar="Registrar check-out" motivoDeshabilitado={detalle ? "" : "Cargando la cuenta…"}>
       {errorCarga && <Alerta>{errorCarga}</Alerta>}
       {!detalle && !errorCarga && <Cargando />}
       {detalle && (
@@ -385,7 +420,8 @@ export function DialogoCheckout({ reserva, onCerrar, onListo, onVerCuenta }) {
               {onVerCuenta && <> desde la <button type="button" className="btn btn-link p-0 align-baseline" onClick={() => { onCerrar(); onVerCuenta(reserva.id); }}>cuenta de la reserva</button></>}.
             </Alerta>
           ) : <Alerta tipo="success">La cuenta está saldada.</Alerta>}
-          <p className="small text-secondary mb-0">Al registrar la salida, los datos del huésped se conservan 1 año desde hoy (Ley N° 21.719). Recuerde marcar la habitación «por limpiar» en Habitaciones.</p>
+          <Casilla id="co-limpiar" etiqueta="Marcar habitación por limpiar" marcado={porLimpiar} onCambio={setPorLimpiar} />
+          <p className="small text-secondary mb-0">Al registrar la salida, los datos del huésped se conservan 1 año desde hoy (Ley N° 21.719).</p>
           {error && <div className="mt-3"><Alerta>{error.texto}</Alerta></div>}
         </>
       )}

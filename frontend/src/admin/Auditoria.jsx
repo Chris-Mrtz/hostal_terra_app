@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
 import { Alerta, Cargando, Paginacion, useListado } from "./crud.jsx";
 import { fechaHora } from "../formatos.js";
@@ -9,7 +10,8 @@ import { fechaHora } from "../formatos.js";
 const PESTANAS = [["bitacora", "Bitácora de acciones"], ["sincronizacion", "Sincronización con Booking.com"]];
 
 export default function Auditoria() {
-  const [pestana, setPestana] = useState("bitacora");
+  const [parametros] = useSearchParams();
+  const [pestana, setPestana] = useState(() => (parametros.get("pestana") === "sincronizacion" ? "sincronizacion" : "bitacora"));
   return (
     <section aria-labelledby="t-auditoria">
       <h1 className="h4 mb-1" id="t-auditoria">Auditoría</h1>

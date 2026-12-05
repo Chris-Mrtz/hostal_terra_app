@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api, ErrorApi } from "../api.js";
-import { Alerta, Cargando, Casilla, ConfirmarModal, Entrada, Modal, Paginacion, Selector, SelectorHuesped, useDebounce, useEnvio, useListado } from "./crud.jsx";
+import { useSearchParams } from "react-router-dom";
+import { Alerta, AvisoFlotante, Cargando, Casilla, ConfirmarModal, Entrada, Modal, Paginacion, Selector, SelectorHuesped, useDebounce, useEnvio, useListado } from "./crud.jsx";
 import { clp, larga, noches, sumarDias } from "../fechas.js";
 import { DialogoCheckin, DialogoCheckout } from "./Recepcion.jsx";
 import EnlaceCheckin from "../publico/EnlaceCheckin.jsx";
@@ -15,7 +16,8 @@ const EDITABLES = ["PENDIENTE", "CONFIRMADA", "CHECKIN"];
 // CRUD de reservas: listar (con búsqueda, filtro y paginación), crear, editar, confirmar, cancelar y eliminar.
 // Las reglas (overbooking, capacidad, transiciones de estado, quién puede borrar) las aplica el servidor.
 export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
-  const [busqueda, setBusqueda] = useState("");
+  const [parametros] = useSearchParams();
+  const [busqueda, setBusqueda] = useState(() => parametros.get("buscar") || ""); // se llega así desde el calendario
   const [estado, setEstado] = useState("");
   const [canal, setCanal] = useState("");
   const [desde, setDesde] = useState("");
@@ -107,7 +109,8 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
         {rangoInvertido && <div className="col-12 small text-danger" role="alert">"Hasta" es anterior a "Desde": las fechas no se están filtrando.</div>}
       </div>
 
-      {mensaje && <Alerta tipo={mensaje.tipo} onCerrar={() => setMensaje(null)}>{mensaje.texto}</Alerta>}
+      {mensaje?.tipo === "danger" && <Alerta onCerrar={() => setMensaje(null)}>{mensaje.texto}</Alerta>}
+      <AvisoFlotante aviso={mensaje?.tipo === "danger" ? null : mensaje} onCerrar={() => setMensaje(null)} />
       {error && <Alerta>No se pudieron cargar las reservas: {error}</Alerta>}
 
       <div className="table-responsive bg-white border rounded">
@@ -163,15 +166,15 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
         </ConfirmarModal>
       )}
       {checkin && <DialogoCheckin reserva={checkin} onCerrar={() => setCheckin(null)}
-        onListo={(texto) => { setCheckin(null); setMensaje({ tipo: "success", texto }); recargar(); onCambio?.(); }} />}
+        onListo={(texto, tipo = "success") => { setCheckin(null); setMensaje({ tipo, texto }); recargar(); onCambio?.(); }} />}
       {enlaceCheckin && <EnlaceCheckin reservaId={enlaceCheckin.id} codigo={enlaceCheckin.codigo_reserva}
         onCerrar={() => setEnlaceCheckin(null)} onCambio={() => { recargar(); onCambio?.(); }} />}
       {checkout && <DialogoCheckout reserva={checkout} onCerrar={() => setCheckout(null)} onVerCuenta={onVerCuenta}
-        onListo={(texto) => { setCheckout(null); setMensaje({ tipo: "success", texto }); recargar(); onCambio?.(); }} />}
+        onListo={(texto, tipo = "success") => { setCheckout(null); setMensaje({ tipo, texto }); recargar(); onCambio?.(); }} />}
 
       {editando && (
         <FormularioReservaCrud reserva={editando === "nueva" ? null : editando} onCerrar={() => setEditando(null)}
-          onGuardado={(texto) => { setEditando(null); setMensaje({ tipo: "success", texto }); recargar(); onCambio?.(); }} />
+          onGuardado={(texto, tipo = "success") => { setEditando(null); setMensaje({ tipo, texto }); recargar(); onCambio?.(); }} />
       )}
     </section>
   );
@@ -223,7 +226,7 @@ function FormularioReservaCrud({ reserva, onCerrar, onGuardado }) {
         const final = await api(`/api/reservas/${creada.id}/confirmar/`, { metodo: "POST" });
         onGuardado(`Reserva ${final.codigo_reserva} creada y confirmada.`);
       } catch (err) { // la reserva ya existe: no se reintenta la creación
-        onGuardado(`Reserva ${creada.codigo_reserva} creada como pendiente, pero no se pudo confirmar: ${err.message}`);
+        onGuardado(`Reserva ${creada.codigo_reserva} creada como pendiente, pero no se pudo confirmar: ${err.message}`, "warning");
       }
     });
   }

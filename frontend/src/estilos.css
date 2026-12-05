@@ -84,7 +84,14 @@
 .acciones .btn, .tema-panel .modal .btn:not(.btn-link) { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
 .tema-panel .modal .btn-close { padding: .9rem; }
 .accion-separada { margin-left: .75rem; }
-.col-acciones { min-width: 15rem; }
+.col-acciones { min-width: 19rem; }
+/* Avisos flotantes, esqueletos de carga e indicadores del Panel del día. */
+.avisos { position: fixed; right: 1rem; bottom: 1rem; z-index: 1080; width: min(26rem, calc(100vw - 2rem)); }
+.avisos .toast { background: #fff; }
+.esqueleto { display: block; height: 1rem; margin-bottom: .6rem; border-radius: .25rem; }
+@media (prefers-reduced-motion: reduce) { .placeholder-glow .placeholder { animation: none; } }
+.indicador { color: var(--bs-body-color); cursor: pointer; }
+.indicador:hover { background: #f3f7f6 !important; }
 /* Barra superior de spa.html. */
 .barra-panel { background: var(--calafate); color: #fff; border-bottom: 3px solid var(--pampa); }
 .barra-panel .navbar-brand, .barra-panel a { color: #fff; }
@@ -103,7 +110,9 @@
 .cal .libre.sel { background: var(--c-sel); }
 .cal .libre.sel-ini { box-shadow: inset 4px 0 0 var(--bs-primary); }
 .cal .pasado { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(0,0,0,.05) 6px 12px); cursor: not-allowed; }
-.cal .res { color: #fff; font-weight: 500; padding: 0 .25rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cal .res { color: #fff; font-weight: 500; overflow: hidden; }
+.res-boton { display: block; width: 100%; min-height: 44px; padding: 0 .25rem; border: 0; background: transparent; color: inherit; font: inherit; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.cal .res-boton:focus-visible { outline: 3px solid #fff; outline-offset: -4px; box-shadow: inset 0 0 0 6px #2a2650; }
 .res.BOOKING { background: var(--c-booking); } .res.DIRECTA { background: var(--c-directa); } .res.WEB { background: var(--c-web); }
 .cal .res.WEB { color: #2a2650; } /* sobre el naranja, el texto blanco no alcanza 4,5:1 */
 /* Rayado de pendiente: oscurece los fondos con texto blanco y aclara el naranja con texto oscuro, sin perder contraste. */

@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api, ErrorApi } from "../api.js";
 import Calendario, { DIAS_VENTANA } from "./Calendario.jsx";
 import Caja from "./Caja.jsx";
-import { Alerta } from "./crud.jsx";
+import { Alerta, AvisoFlotante } from "./crud.jsx";
 import MenuLateral, { rutaDe, seccionInicial } from "./MenuLateral.jsx";
 import PanelCuenta from "./PanelCuenta.jsx";
 import PanelDisponibilidad from "./PanelDisponibilidad.jsx";
@@ -164,14 +164,14 @@ export default function AdminApp({ sesion }) {
           </Alerta>
         )}
 
-        {aviso && <div className="alert alert-success alert-dismissible" role="status">{aviso}<button className="btn-close" aria-label="Cerrar" onClick={() => setAviso("")} /></div>}
+        <AvisoFlotante aviso={aviso ? { tipo: "success", texto: aviso } : null} onCerrar={() => setAviso("")} />
 
         {avisoCobro && <Alerta tipo={avisoCobro.tipo} onCerrar={() => setAvisoCobro(null)}>{avisoCobro.texto}</Alerta>}
 
         {vista === "reportes" && sesion.es_admin ? (
           <Reportes />
         ) : vista === "panel" ? (
-          <PanelDia onVerCuenta={setCuentaId} onCambio={refrescar} />
+          <PanelDia esAdmin={sesion.es_admin} onVerCuenta={setCuentaId} onCambio={refrescar} />
         ) : vista === "auditoria" && sesion.es_admin ? (
           <Auditoria />
         ) : vista === "servicios" ? (
@@ -194,7 +194,7 @@ export default function AdminApp({ sesion }) {
             {errCal && <div className="alert alert-danger" role="alert">No se pudo cargar el calendario: {errCal}</div>}
             <div className="row g-3">
               <div className="col-xl-8">
-                <Calendario inicio={inicio} datos={cal} seleccion={seleccion} onElegirDia={elegirDia} onMover={mover} cargando={cargando} />
+                <Calendario inicio={inicio} datos={cal} seleccion={seleccion} onElegirDia={elegirDia} onMover={mover} onVerCuenta={setCuentaId} cargando={cargando} />
               </div>
               <div className="col-xl-4">
                 <PanelDisponibilidad seleccion={seleccion} huespedes={huespedes} setHuespedes={setHuespedes} setFecha={setFecha}
