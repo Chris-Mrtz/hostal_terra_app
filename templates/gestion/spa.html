@@ -1,6 +1,6 @@
 {% load static %}
 <!doctype html>
-<html lang="es">
+<html lang="es" class="tema-panel">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,16 +8,16 @@
   {# Bootstrap 5 va dentro del build de React. #}
   <link rel="stylesheet" href="{% static 'app/app.css' %}">
 </head>
-<body class="bg-light">
+<body class="bg-body">
 {# Contexto de sesión: Django entrega usuario y rol; React arma el menú. El servidor también bloquea por rol. #}
-<nav class="navbar bg-white border-bottom px-3">
+<nav class="navbar barra-panel px-3" aria-label="Sesión">
   <span class="navbar-brand">Hostal Terra</span>
   <div class="d-flex align-items-center">
     <a class="me-3 small" href="{% url 'inicio' %}">Ver sitio público</a>
-    <span class="me-3 text-secondary small">{{ datos_sesion.nombre }} · {{ datos_sesion.rol|title }}</span>
+    <span class="me-3 small">{{ datos_sesion.nombre }} · {{ datos_sesion.rol|title }}</span>
     <form method="post" action="{% url 'logout' %}">
       {% csrf_token %}
-      <button type="submit" class="btn btn-outline-secondary btn-sm">Cerrar sesión</button>
+      <button type="submit" class="btn btn-outline-light">Cerrar sesión</button>
     </form>
   </div>
 </nav>
