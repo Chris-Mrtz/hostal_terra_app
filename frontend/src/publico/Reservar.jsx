@@ -51,7 +51,7 @@ export default function Reservar() {
   const maxHuespedes = catalogo.length ? Math.max(...catalogo.map((h) => h.capacidad_plazas)) : 4;
 
   const disp = useDisponibilidad(periodoValido ? desde : "", periodoValido ? hasta : "", huespedes);
-  // Si se llegó desde «Ver fechas libres» de un tipo, esas habitaciones van primero (no se ocultan las demás).
+  // Si se llegó desde el botón «Reservar» de un tipo, esas habitaciones van primero (no se ocultan las demás).
   const tipo = params.get("tipo");
   const libres = [...(disp.datos?.habitaciones ?? [])].sort((a, b) => Number(b.tipo_habitacion === tipo) - Number(a.tipo_habitacion === tipo));
 
@@ -270,7 +270,7 @@ export default function Reservar() {
                         <label className={`tp-opcion ${h.fotos.length || ESPACIOS_FOTO ? "tp-con-miniatura" : ""}`}>
                           <input type="radio" name="habitacion" checked={habId === h.id} onChange={() => { setHabId(h.id); setAviso(null); }} />
                           {h.fotos.length > 0
-                            ? <img className="tp-miniatura" src={conAncho(h.fotos[0].url, 480)} alt="" loading="lazy" decoding="async" />
+                            ? <img className="tp-miniatura" src={conAncho(h.fotos[0].url, 480)} alt="" width="480" height="360" loading="lazy" decoding="async" />
                             : ESPACIOS_FOTO && <MarcoFoto mini etiqueta={`${h.tipo_nombre}, habitación ${h.numero}`} />}
                           <span>
                             <span className="tp-nombre">{h.tipo_nombre}</span><br />
@@ -364,7 +364,7 @@ export default function Reservar() {
 
         <aside className="tp-resumen" aria-labelledby="r-t-resumen">
           {elegida && !elegida.fotos?.length && ESPACIOS_FOTO && <MarcoFoto etiqueta={`${elegida.tipo_nombre}, habitación ${elegida.numero}`} />}
-          {elegida?.fotos?.length > 0 && <img className="tp-resumen-foto" src={conAncho(elegida.fotos[0].url, 480)} alt={elegida.fotos[0].descripcion || `${elegida.tipo_nombre}, habitación ${elegida.numero}`} />}
+          {elegida?.fotos?.length > 0 && <img className="tp-resumen-foto" src={conAncho(elegida.fotos[0].url, 480)} width="480" height="360" loading="lazy" alt={elegida.fotos[0].descripcion || `${elegida.tipo_nombre}, habitación ${elegida.numero}`} />}
           <h2 id="r-t-resumen">Su estadía</h2>
           <dl className="tp-datos">
             <dt>Llegada</dt><dd>{desde ? fechaCompleta(desde) : "Sin elegir"}</dd>

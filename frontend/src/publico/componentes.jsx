@@ -110,7 +110,7 @@ export function Galeria({ fotos, nombre }) {
   return (
     <div className="tp-galeria">
       <button type="button" className="tp-galeria-principal" onClick={() => setVisor(true)} aria-label={`Ampliar: ${textoAlt(actual, nombre, k)}`}>
-        <img src={conAncho(actual.url, 960)} alt="" loading={k === 0 ? "eager" : "lazy"} decoding="async" />
+        <img src={conAncho(actual.url, 960)} alt={textoAlt(actual, nombre, k)} width="960" height="720" loading="lazy" decoding="async" />
         {fotos.length > 1 && <span className="tp-galeria-cuenta" aria-hidden="true">{k + 1} / {fotos.length}</span>}
       </button>
       {fotos.length > 1 && (
@@ -118,7 +118,7 @@ export function Galeria({ fotos, nombre }) {
           {fotos.map((f, n) => (
             <li key={f.id}>
               <button type="button" aria-label={`Ver foto ${n + 1} de ${fotos.length}`} aria-current={n === k ? "true" : undefined} onClick={() => setI(n)}>
-                <img src={conAncho(f.url, 480)} alt="" loading="lazy" decoding="async" />
+                <img src={conAncho(f.url, 480)} alt={textoAlt(f, nombre, n)} width="480" height="360" loading="lazy" decoding="async" />
               </button>
             </li>
           ))}
@@ -160,7 +160,7 @@ export function VisorFotos({ fotos, indice = 0, titulo, onCerrar }) {
           <button type="button" className="tp-visor-cerrar" onClick={() => ref.current?.close()} autoFocus>Cerrar</button>
         </div>
         <div className="tp-visor-imagen">
-          <img src={foto.url} alt={textoAlt(foto, titulo, i)} />
+          <img src={foto.url} alt={textoAlt(foto, titulo, i)} width="1600" height="1200" />
           {fotos.length > 1 && (
             <>
               <button type="button" className="tp-visor-flecha tp-visor-ant" onClick={() => mover(-1)} aria-label="Foto anterior">‹</button>
@@ -171,6 +171,26 @@ export function VisorFotos({ fotos, indice = 0, titulo, onCerrar }) {
         <p className="tp-visor-pie" aria-live="polite">Foto {i + 1} de {fotos.length}{foto.descripcion ? `. ${foto.descripcion}` : ""}</p>
       </div>
     </dialog>
+  );
+}
+
+// Fotos del hostal (contenido.js): mosaico en el que cada foto abre el mismo visor ampliado.
+export function GaleriaHostal({ fotos, titulo }) {
+  const [abierta, setAbierta] = useState(null);
+  const paraVisor = fotos.map((f) => ({ id: f.src, url: f.src, descripcion: f.alt }));
+  return (
+    <>
+      <div className={`tp-fotos-hostal tp-n${Math.min(fotos.length, 4)}`}>
+        {fotos.map((f, n) => (
+          <figure key={f.src}>
+            <button type="button" onClick={() => setAbierta(n)} aria-label={`Ampliar: ${f.alt}`}>
+              <img src={f.src} alt={f.alt} width={f.ancho || 1600} height={f.alto || 1200} loading="lazy" decoding="async" />
+            </button>
+          </figure>
+        ))}
+      </div>
+      {abierta !== null && <VisorFotos fotos={paraVisor} indice={abierta} titulo={titulo} onCerrar={() => setAbierta(null)} />}
+    </>
   );
 }
 

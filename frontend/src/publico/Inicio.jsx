@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { clp } from "../fechas.js";
-import { PaisajeHorizonte, FormBusqueda, IconoSitio, MarcoFoto } from "./componentes.jsx";
+import { PaisajeHorizonte, FormBusqueda, GaleriaHostal, IconoSitio, MarcoFoto } from "./componentes.jsx";
 import { ListaTipos } from "./Habitaciones.jsx";
 import { COMO_RESERVAR, CONFIANZA, ESPACIOS_FOTO, ESPACIOS_FOTO_HOSTAL, FOTOS_HOSTAL, HOSTAL, PORTADA } from "./contenido.js";
 import { conAncho, useCatalogo, useTitulo } from "./usoPublico.js";
@@ -69,11 +69,7 @@ export default function Inicio() {
         <section className="tp-seccion tp-ancho" style={{ paddingTop: 0 }} aria-labelledby="t-hostal">
           <h2 id="t-hostal">El hostal</h2>
           {FOTOS_HOSTAL.length > 0 ? (
-            <div className={`tp-fotos-hostal tp-n${Math.min(FOTOS_HOSTAL.length, 4)}`}>
-              {FOTOS_HOSTAL.slice(0, 4).map((f) => (
-                <figure key={f.src}><img src={f.src} alt={f.alt} loading="lazy" decoding="async" /></figure>
-              ))}
-            </div>
+            <GaleriaHostal fotos={FOTOS_HOSTAL} titulo="El hostal" />
           ) : (
             <div className={`tp-fotos-hostal tp-n${Math.min(ESPACIOS_FOTO_HOSTAL.length, 4)}`}>
               {ESPACIOS_FOTO_HOSTAL.slice(0, 4).map((etiqueta) => (

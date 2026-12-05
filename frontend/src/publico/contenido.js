@@ -40,9 +40,10 @@ export const CONFIANZA = [
 
 // Fotos del hostal en general (fachada, living, desayunador, entorno...). Se muestran en la portada.
 // Copie los archivos a frontend/public/fotos/ y descomente/agregue líneas. "alt" describe la imagen
-// para quien no puede verla: es obligatorio. Las fotos de cada HABITACIÓN se suben desde el panel (Habitaciones > Fotos).
+// para quien no puede verla: es obligatorio. "ancho" y "alto" (opcionales, en píxeles) evitan saltos de diseño.
+// Las fotos de cada HABITACIÓN se suben desde el panel (Habitaciones > Fotos).
 export const FOTOS_HOSTAL = [
-  // { src: `${BASE}fotos/fachada.jpg`, alt: "Fachada del hostal con la cordillera al fondo" },
+  // { src: `${BASE}fotos/fachada.jpg`, alt: "Fachada del hostal con la cordillera al fondo", ancho: 1600, alto: 1200 },
   // { src: `${BASE}fotos/living.jpg`, alt: "Sala de estar con sillones y ventanal" },
   // { src: `${BASE}fotos/desayuno.jpg`, alt: "Mesa del desayuno" },
 ];
