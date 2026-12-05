@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { api, ErrorApi } from "../api.js";
-import { Alerta, Cargando, Casilla, Entrada, Modal, Paginacion, Selector, SelectorHuesped, useDebounce, useEnvio, useListado } from "./crud.jsx";
-import { clp, larga, noches } from "../fechas.js";
+import { useSearchParams } from "react-router-dom";
+import { Alerta, AvisoFlotante, Cargando, Casilla, ConfirmarModal, Entrada, Modal, Paginacion, Selector, SelectorHuesped, useDebounce, useEnvio, useListado } from "./crud.jsx";
+import { clp, larga, noches, sumarDias } from "../fechas.js";
 import { DialogoCheckin, DialogoCheckout } from "./Recepcion.jsx";
 import EnlaceCheckin from "../publico/EnlaceCheckin.jsx";
 
@@ -15,37 +16,59 @@ const EDITABLES = ["PENDIENTE", "CONFIRMADA", "CHECKIN"];
 // CRUD de reservas: listar (con búsqueda, filtro y paginación), crear, editar, confirmar, cancelar y eliminar.
 // Las reglas (overbooking, capacidad, transiciones de estado, quién puede borrar) las aplica el servidor.
 export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
-  const [busqueda, setBusqueda] = useState("");
+  const [parametros] = useSearchParams();
+  const [busqueda, setBusqueda] = useState(() => parametros.get("buscar") || ""); // se llega así desde el calendario
   const [estado, setEstado] = useState("");
+  const [canal, setCanal] = useState("");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
   const [pagina, setPagina] = useState(1);
   const [editando, setEditando] = useState(null); // null | "nueva" | reserva
   const [mensaje, setMensaje] = useState(null);
   const [checkin, setCheckin] = useState(null);
   const [enlaceCheckin, setEnlaceCheckin] = useState(null);
   const [checkout, setCheckout] = useState(null);
+  const [porConfirmar, setPorConfirmar] = useState(null); // null | { accion: "cancelar" | "eliminar", reserva }
   const q = useDebounce(busqueda);
-  useEffect(() => setPagina(1), [q, estado]);
+  const rangoInvertido = Boolean(desde && hasta && desde > hasta);
+  useEffect(() => setPagina(1), [q, estado, canal, desde, hasta]);
+  // Estadías con alguna noche entre "desde" y "hasta" (ambas incluidas); la API toma "hasta" como límite excluido.
   const { results, count, cargando, error, recargar } = useListado("/api/reservas/", {
-    search: q, estado_reserva: estado, ordering: "-fecha_inicio", page: pagina,
+    search: q, estado_reserva: estado, canal_origen: canal,
+    desde: rangoInvertido ? "" : desde, hasta: rangoInvertido || !hasta ? "" : sumarDias(hasta, 1),
+    ordering: "-fecha_inicio", page: pagina,
   });
+  const hayFiltros = Boolean(busqueda || estado || canal || desde || hasta);
+  const limpiarFiltros = () => { setBusqueda(""); setEstado(""); setCanal(""); setDesde(""); setHasta(""); };
 
+  function trasAccion(ok) {
+    setMensaje({ tipo: "success", texto: ok });
+    if (results.length === 1 && pagina > 1) setPagina(pagina - 1);
+    recargar();
+    onCambio?.();
+  }
   async function ejecutar(fn, ok) {
     setMensaje(null);
     try {
       await fn();
-      setMensaje({ tipo: "success", texto: ok });
-      if (results.length === 1 && pagina > 1) setPagina(pagina - 1);
-      recargar();
-      onCambio?.();
+      trasAccion(ok);
     } catch (e) {
       if (e.name !== "AbortError") setMensaje({ tipo: "danger", texto: e.message });
     }
   }
   const confirmar = (r) => ejecutar(() => api(`/api/reservas/${r.id}/confirmar/`, { metodo: "POST" }), `Reserva ${r.codigo_reserva} confirmada.`);
-  const cancelar = (r) => window.confirm(`¿Cancelar la reserva ${r.codigo_reserva}? Se liberan las fechas de la habitación.`)
-    && ejecutar(() => api(`/api/reservas/${r.id}/cancelar/`, { metodo: "POST" }), `Reserva ${r.codigo_reserva} cancelada.`);
-  const eliminar = (r) => window.confirm(`¿Eliminar definitivamente la reserva ${r.codigo_reserva}? Esta acción no se puede deshacer.`)
-    && ejecutar(() => api(`/api/reservas/${r.id}/`, { metodo: "DELETE" }), `Reserva ${r.codigo_reserva} eliminada.`);
+  const ACCIONES = {
+    cancelar: { titulo: "Cancelar reserva", boton: "Cancelar la reserva", texto: "Se liberan las fechas de la habitación.", hecho: "cancelada", ruta: (r) => `/api/reservas/${r.id}/cancelar/`, metodo: "POST" },
+    eliminar: { titulo: "Eliminar reserva", boton: "Eliminar definitivamente", texto: "Esta acción no se puede deshacer.", hecho: "eliminada", ruta: (r) => `/api/reservas/${r.id}/`, metodo: "DELETE" },
+  };
+  const pedirConfirmacion = (accion, reserva) => { setMensaje(null); setPorConfirmar({ accion, reserva }); };
+  async function confirmarPendiente() {
+    const { accion, reserva } = porConfirmar;
+    const a = ACCIONES[accion];
+    await api(a.ruta(reserva), { metodo: a.metodo });
+    setPorConfirmar(null);
+    trasAccion(`Reserva ${reserva.codigo_reserva} ${a.hecho}.`);
+  }
 
   return (
     <section aria-labelledby="t-reservas">
@@ -64,15 +87,36 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
             {ESTADOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
           </select>
         </div>
+        <div className="col-md-4">
+          <select className="form-select" aria-label="Filtrar por canal" value={canal} onChange={(e) => setCanal(e.target.value)}>
+            <option value="">Todos los canales</option>
+            {CANALES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+        </div>
+        <div className="col-6 col-md-3">
+          <div className="input-group">
+            <label className="input-group-text" htmlFor="rs-desde">Desde</label>
+            <input id="rs-desde" type="date" className="form-control" value={desde} onChange={(e) => setDesde(e.target.value)} />
+          </div>
+        </div>
+        <div className="col-6 col-md-3">
+          <div className="input-group">
+            <label className="input-group-text" htmlFor="rs-hasta">Hasta</label>
+            <input id="rs-hasta" type="date" className={`form-control ${rangoInvertido ? "is-invalid" : ""}`} value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} />
+          </div>
+        </div>
+        {hayFiltros && <div className="col-md-2"><button className="btn btn-link" onClick={limpiarFiltros}>Limpiar filtros</button></div>}
+        {rangoInvertido && <div className="col-12 small text-danger" role="alert">"Hasta" es anterior a "Desde": las fechas no se están filtrando.</div>}
       </div>
 
-      {mensaje && <Alerta tipo={mensaje.tipo} onCerrar={() => setMensaje(null)}>{mensaje.texto}</Alerta>}
+      {mensaje?.tipo === "danger" && <Alerta onCerrar={() => setMensaje(null)}>{mensaje.texto}</Alerta>}
+      <AvisoFlotante aviso={mensaje?.tipo === "danger" ? null : mensaje} onCerrar={() => setMensaje(null)} />
       {error && <Alerta>No se pudieron cargar las reservas: {error}</Alerta>}
 
       <div className="table-responsive bg-white border rounded">
         <table className="table table-sm table-hover align-middle mb-0">
           <thead className="table-light">
-            <tr><th>Código</th><th>Huésped</th><th>Hab.</th><th>Llegada</th><th>Salida</th><th className="text-end">Noches</th><th>Canal</th><th>Estado</th><th className="text-end">Acciones</th></tr>
+            <tr><th>Código</th><th>Huésped</th><th>Hab.</th><th>Llegada</th><th>Salida</th><th className="text-end">Noches</th><th>Canal</th><th>Estado</th><th className="text-end col-acciones">Acciones</th></tr>
           </thead>
           <tbody>
             {results.map((r) => (
@@ -88,8 +132,8 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
                 <td className="text-end">{r.noches}</td>
                 <td>{NOMBRE_CANAL[r.canal_origen] || r.canal_origen}</td>
                 <td><span className={`badge ${INSIGNIA[r.estado_reserva]}`}>{NOMBRE_ESTADO[r.estado_reserva]}</span></td>
-                <td className="text-end text-nowrap">
-                  <div className="btn-group btn-group-sm">
+                <td>
+                  <div className="acciones justify-content-end">
                     {onVerCuenta && <button className="btn btn-outline-secondary" onClick={() => onVerCuenta(r.id)} aria-label={`Cuenta de la reserva ${r.codigo_reserva}`}>Cuenta</button>}
                     {EDITABLES.includes(r.estado_reserva) && <button className="btn btn-outline-primary" onClick={() => setEditando(r)} aria-label={`Editar reserva ${r.codigo_reserva}`}>Editar</button>}
                     {r.estado_reserva === "PENDIENTE" && <button className="btn btn-outline-success" onClick={() => confirmar(r)} aria-label={`Confirmar reserva ${r.codigo_reserva}`}>Confirmar</button>}
@@ -100,8 +144,8 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
                       </button>
                     )}
                     {r.estado_reserva === "CHECKIN" && <button className="btn btn-outline-primary" onClick={() => setCheckout(r)} aria-label={`Check-out de la reserva ${r.codigo_reserva}`}>Check-out</button>}
-                    {["PENDIENTE", "CONFIRMADA"].includes(r.estado_reserva) && <button className="btn btn-outline-warning" onClick={() => cancelar(r)} aria-label={`Cancelar reserva ${r.codigo_reserva}`}>Cancelar</button>}
-                    {esAdmin && r.estado_reserva === "CANCELADA" && <button className="btn btn-outline-danger" onClick={() => eliminar(r)} aria-label={`Eliminar reserva ${r.codigo_reserva}`}>Eliminar</button>}
+                    {["PENDIENTE", "CONFIRMADA"].includes(r.estado_reserva) && <button className="btn btn-outline-warning accion-separada" onClick={() => pedirConfirmacion("cancelar", r)} aria-label={`Cancelar reserva ${r.codigo_reserva}`}>Cancelar</button>}
+                    {esAdmin && r.estado_reserva === "CANCELADA" && <button className="btn btn-outline-danger accion-separada" onClick={() => pedirConfirmacion("eliminar", r)} aria-label={`Eliminar reserva ${r.codigo_reserva}`}>Eliminar</button>}
                   </div>
                 </td>
               </tr>
@@ -114,16 +158,23 @@ export default function Reservas({ esAdmin, onCambio, onVerCuenta }) {
       <Paginacion pagina={pagina} total={count} onCambiar={setPagina} />
       {!esAdmin && <p className="small text-secondary mt-2 mb-0">Solo la administradora puede eliminar reservas (únicamente las canceladas).</p>}
 
+      {porConfirmar && (
+        <ConfirmarModal titulo={`${ACCIONES[porConfirmar.accion].titulo} ${porConfirmar.reserva.codigo_reserva}`}
+          textoConfirmar={ACCIONES[porConfirmar.accion].boton} onConfirmar={confirmarPendiente} onCerrar={() => setPorConfirmar(null)}>
+          <p className="mb-1"><strong>{porConfirmar.reserva.huesped_nombre}</strong> · Hab. {porConfirmar.reserva.habitacion_numero} · {larga(porConfirmar.reserva.fecha_inicio)} → {larga(porConfirmar.reserva.fecha_fin)}</p>
+          <p className="mb-0">{ACCIONES[porConfirmar.accion].texto}</p>
+        </ConfirmarModal>
+      )}
       {checkin && <DialogoCheckin reserva={checkin} onCerrar={() => setCheckin(null)}
-        onListo={(texto) => { setCheckin(null); setMensaje({ tipo: "success", texto }); recargar(); onCambio?.(); }} />}
+        onListo={(texto, tipo = "success") => { setCheckin(null); setMensaje({ tipo, texto }); recargar(); onCambio?.(); }} />}
       {enlaceCheckin && <EnlaceCheckin reservaId={enlaceCheckin.id} codigo={enlaceCheckin.codigo_reserva}
         onCerrar={() => setEnlaceCheckin(null)} onCambio={() => { recargar(); onCambio?.(); }} />}
       {checkout && <DialogoCheckout reserva={checkout} onCerrar={() => setCheckout(null)} onVerCuenta={onVerCuenta}
-        onListo={(texto) => { setCheckout(null); setMensaje({ tipo: "success", texto }); recargar(); onCambio?.(); }} />}
+        onListo={(texto, tipo = "success") => { setCheckout(null); setMensaje({ tipo, texto }); recargar(); onCambio?.(); }} />}
 
       {editando && (
         <FormularioReservaCrud reserva={editando === "nueva" ? null : editando} onCerrar={() => setEditando(null)}
-          onGuardado={(texto) => { setEditando(null); setMensaje({ tipo: "success", texto }); recargar(); onCambio?.(); }} />
+          onGuardado={(texto, tipo = "success") => { setEditando(null); setMensaje({ tipo, texto }); recargar(); onCambio?.(); }} />
       )}
     </section>
   );
@@ -175,7 +226,7 @@ function FormularioReservaCrud({ reserva, onCerrar, onGuardado }) {
         const final = await api(`/api/reservas/${creada.id}/confirmar/`, { metodo: "POST" });
         onGuardado(`Reserva ${final.codigo_reserva} creada y confirmada.`);
       } catch (err) { // la reserva ya existe: no se reintenta la creación
-        onGuardado(`Reserva ${creada.codigo_reserva} creada como pendiente, pero no se pudo confirmar: ${err.message}`);
+        onGuardado(`Reserva ${creada.codigo_reserva} creada como pendiente, pero no se pudo confirmar: ${err.message}`, "warning");
       }
     });
   }

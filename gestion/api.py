@@ -393,10 +393,15 @@ class HabitacionViewSet(PermisosPorAccionMixin, BorradoControladoMixin, viewsets
 # ---------------------------------------------------------------------------
 class HuespedFilter(django_filters.FilterSet):
     documento = django_filters.CharFilter(method="por_documento", label="N° de documento (búsqueda exacta)")
+    vencidos = django_filters.BooleanFilter(method="por_vencimiento", label="Retención vencida, sin reservas activas")
 
     class Meta:
         model = Huesped
         fields = ("tipo_documento", "anonimizado", "consentimiento_ley")
+
+    def por_vencimiento(self, queryset, name, valor):
+        pendientes = Huesped.pendientes_de_anonimizar().values("pk")
+        return queryset.filter(pk__in=pendientes) if valor else queryset.exclude(pk__in=pendientes)
 
     def por_documento(self, queryset, name, valor):
         """Busca por el hash: el número nunca se compara en claro en la base de datos."""
@@ -782,6 +787,7 @@ class PortalResumenView(PortalBaseView):
             "preregistro_completo": r.huesped.consentimiento_ley and r.huesped.tiene_documento,
             "checkin_digital_completo": CheckinDigital.objects.filter(reserva=r).exists(),
             "pide_firma": services_checkin.firma_en_portal(),
+            "puede_pedir": services.puede_pedir_servicios(r),
             "nombres": r.huesped.nombres,
             "apellidos": r.huesped.apellidos,
             "nacionalidad": r.huesped.nacionalidad,
@@ -817,6 +823,8 @@ class PortalSolicitudesView(PortalBaseView):
 
     def post(self, request, token):
         reserva = self.reserva(token)
+        if not services.puede_pedir_servicios(reserva):
+            raise Conflicto("Podrá pedir servicios cuando recepción registre su llegada.")
         datos = SolicitudPortalSerializer(data=request.data)
         datos.is_valid(raise_exception=True)
         if reserva.consumos.filter(estado=EstadoConsumo.PENDIENTE).count() >= 10:

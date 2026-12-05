@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
-import { Alerta, Cargando, Modal, useEnvio } from "./crud.jsx";
+import { Link } from "react-router-dom";
+import { Alerta, AvisoFlotante, Cargando, Casilla, Modal, useEnvio } from "./crud.jsx";
+import Icono from "./Icono.jsx";
+import iconoLlegadas from "bootstrap-icons/icons/box-arrow-in-right.svg?raw";
+import iconoSalidas from "bootstrap-icons/icons/box-arrow-right.svg?raw";
+import iconoAlojados from "bootstrap-icons/icons/house-check.svg?raw";
+import iconoErrores from "bootstrap-icons/icons/exclamation-triangle.svg?raw";
 import { larga } from "../fechas.js";
 import { dinero, fechaHora } from "../formatos.js";
 
@@ -11,7 +17,15 @@ import { dinero, fechaHora } from "../formatos.js";
 const REFRESCO_MS = 60000; // mismo criterio que el calendario (RNF-04)
 const LIMPIEZA = { LIMPIA: ["Limpia", "text-bg-success"], SUCIA: ["Por limpiar", "text-bg-warning"], MANTENIMIENTO: ["Mantenimiento", "text-bg-danger"] };
 
-export default function PanelDia({ onVerCuenta, onCambio }) {
+// Lleva a una sección del propio panel y le entrega el foco.
+function irA(id) {
+  const el = document.getElementById(id);
+  const sinMovimiento = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  el?.scrollIntoView({ behavior: sinMovimiento ? "auto" : "smooth", block: "start" });
+  el?.focus({ preventScroll: true });
+}
+
+export default function PanelDia({ esAdmin, onVerCuenta, onCambio }) {
   const [datos, setDatos] = useState(null);
   const [habitaciones, setHabitaciones] = useState([]);
   const [sync, setSync] = useState({ errores: 0, ultimos: [] });
@@ -42,7 +56,7 @@ export default function PanelDia({ onVerCuenta, onCambio }) {
   }, [tick]);
 
   const recargar = () => setTick((n) => n + 1);
-  const listo = (texto) => { setCheckin(null); setCheckout(null); setMensaje(texto); recargar(); onCambio?.(); };
+  const listo = (texto, tipo = "success") => { setCheckin(null); setCheckout(null); setMensaje({ tipo, texto }); recargar(); onCambio?.(); };
 
   async function marcarLimpia(h) {
     try {
@@ -58,52 +72,54 @@ export default function PanelDia({ onVerCuenta, onCambio }) {
       <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
         <h1 className="h4 mb-0" id="t-panel">Panel del día {datos && <span className="text-secondary fs-6">· {larga(datos.fecha)}</span>}</h1>
         <div className="small text-secondary">
-          Actualizado {actualizado} <button className="btn btn-sm btn-outline-secondary ms-2" onClick={recargar}>Actualizar</button>
+          Actualizado {actualizado} <button className="btn btn-outline-secondary ms-2" onClick={recargar}>Actualizar</button>
         </div>
       </div>
 
-      {mensaje && <Alerta tipo="success" onCerrar={() => setMensaje(null)}>{mensaje}</Alerta>}
+      <AvisoFlotante aviso={mensaje} onCerrar={() => setMensaje(null)} />
       {error && <Alerta onCerrar={() => setError("")}>No se pudo cargar el panel: {error}</Alerta>}
 
       {datos && (
         <>
           <div className="row g-2 mb-3" role="list" aria-label="Resumen del día">
-            <Indicador titulo="Llegadas de hoy" valor={datos.totales.llegadas} />
-            <Indicador titulo="Salidas pendientes" valor={datos.totales.salidas} />
-            <Indicador titulo="Huéspedes alojados" valor={datos.alojados.length} />
-            <Indicador titulo="Errores de sincronización" valor={sync.errores} alerta={sync.errores > 0} />
+            <Indicador titulo="Llegadas de hoy" valor={datos.totales.llegadas} icono={iconoLlegadas} onClick={() => irA("sec-llegadas")} />
+            <Indicador titulo="Salidas pendientes" valor={datos.totales.salidas} icono={iconoSalidas} onClick={() => irA("sec-salidas")} />
+            <Indicador titulo="Huéspedes alojados" valor={datos.alojados.length} icono={iconoAlojados} onClick={() => irA("sec-alojados")} />
+            {/* Auditoría es solo de la administradora; recepción baja al resumen de sincronización. */}
+            <Indicador titulo="Errores de sincronización" valor={sync.errores} icono={iconoErrores} alerta={sync.errores > 0}
+              {...(esAdmin ? { a: "/app/auditoria?pestana=sincronizacion" } : { onClick: () => irA("sec-sync") })} />
           </div>
 
           <div className="row g-3">
-            <div className="col-lg-6">
-              <TablaReservas titulo="Llegadas de hoy" vacio="No hay llegadas pendientes para hoy." filas={datos.llegadas}
+            <div className="col-xxl-6">
+              <TablaReservas id="sec-llegadas" titulo="Llegadas de hoy" vacio="No hay llegadas pendientes para hoy." filas={datos.llegadas}
                 accion={(r) => <button className="btn btn-success" onClick={() => setCheckin(r)} aria-label={`Check-in de ${r.codigo_reserva}`}>Check-in</button>}
                 onVerCuenta={onVerCuenta} />
             </div>
-            <div className="col-lg-6">
-              <TablaReservas titulo="Salidas (hoy o atrasadas)" vacio="No hay salidas pendientes." filas={datos.salidas}
+            <div className="col-xxl-6">
+              <TablaReservas id="sec-salidas" titulo="Salidas (hoy o atrasadas)" vacio="No hay salidas pendientes." filas={datos.salidas}
                 accion={(r) => <button className="btn btn-primary" onClick={() => setCheckout(r)} aria-label={`Check-out de ${r.codigo_reserva}`}>Check-out</button>}
                 onVerCuenta={onVerCuenta} />
             </div>
-            <div className="col-lg-6">
-              <TablaReservas titulo="Huéspedes alojados" vacio="No hay huéspedes alojados." filas={datos.alojados}
+            <div className="col-xxl-6">
+              <TablaReservas id="sec-alojados" titulo="Huéspedes alojados" vacio="No hay huéspedes alojados." filas={datos.alojados}
                 accion={(r) => <button className="btn btn-outline-primary" onClick={() => setCheckout(r)} aria-label={`Check-out de ${r.codigo_reserva}`}>Check-out</button>}
                 onVerCuenta={onVerCuenta} />
             </div>
-            <div className="col-lg-6">
+            <div className="col-xxl-6">
               <Tarjeta titulo="Habitaciones por preparar">
                 {habitaciones.length ? (
                   <ul className="list-group list-group-flush">
                     {habitaciones.map((h) => (
-                      <li key={h.id} className="list-group-item d-flex justify-content-between align-items-center">
+                      <li key={h.id} className="list-group-item acciones justify-content-between align-items-center">
                         <span>Hab. {h.numero} <span className={`badge ms-1 ${LIMPIEZA[h.estado_limpieza]?.[1]}`}>{LIMPIEZA[h.estado_limpieza]?.[0]}</span></span>
-                        {h.estado_limpieza === "SUCIA" && <button className="btn btn-sm btn-outline-success" onClick={() => marcarLimpia(h)}>Marcar limpia</button>}
+                        {h.estado_limpieza === "SUCIA" && <button className="btn btn-outline-success" onClick={() => marcarLimpia(h)}>Marcar limpia</button>}
                       </li>
                     ))}
                   </ul>
                 ) : <p className="text-secondary small mb-0">Todas las habitaciones están limpias.</p>}
               </Tarjeta>
-              <Tarjeta titulo="Sincronización con Booking.com">
+              <Tarjeta id="sec-sync" titulo="Sincronización con Booking.com">
                 {sync.ultimos.length ? (
                   <ul className="list-group list-group-flush small">
                     {sync.ultimos.map((l) => (
@@ -127,29 +143,34 @@ export default function PanelDia({ onVerCuenta, onCambio }) {
   );
 }
 
-function Indicador({ titulo, valor, alerta }) {
+function Indicador({ titulo, valor, icono, alerta, a, onClick }) {
+  const clase = `indicador border rounded p-2 bg-white h-100 w-100 text-start ${alerta ? "border-danger" : ""}`;
+  const contenido = (
+    <>
+      <span className="d-flex gap-2 align-items-center small text-secondary"><Icono svg={icono} />{titulo}</span>
+      <span className={`d-block fs-4 fw-semibold ${alerta ? "text-danger" : ""}`}>{valor}</span>
+    </>
+  );
   return (
     <div className="col-6 col-md-3" role="listitem">
-      <div className={`border rounded p-2 bg-white h-100 ${alerta ? "border-danger" : ""}`}>
-        <div className="small text-secondary">{titulo}</div>
-        <div className={`fs-4 fw-semibold ${alerta ? "text-danger" : ""}`}>{valor}</div>
-      </div>
+      {a ? <Link to={a} className={`d-block text-decoration-none text-body ${clase}`}>{contenido}</Link>
+         : <button type="button" className={clase} onClick={onClick}>{contenido}</button>}
     </div>
   );
 }
 
-function Tarjeta({ titulo, children }) {
+function Tarjeta({ id, titulo, children }) {
   return (
-    <div className="border rounded bg-white mb-3">
+    <div id={id} tabIndex={id ? -1 : undefined} className="border rounded bg-white mb-3">
       <h2 className="fs-6 px-3 py-2 mb-0 border-bottom bg-body-tertiary">{titulo}</h2>
       <div className="p-2">{children}</div>
     </div>
   );
 }
 
-function TablaReservas({ titulo, filas, vacio, accion, onVerCuenta }) {
+function TablaReservas({ id, titulo, filas, vacio, accion, onVerCuenta }) {
   return (
-    <Tarjeta titulo={`${titulo} (${filas.length})`}>
+    <Tarjeta id={id} titulo={`${titulo} (${filas.length})`}>
       {filas.length ? (
         <div className="table-responsive">
           <table className="table table-sm align-middle mb-0">
@@ -160,8 +181,8 @@ function TablaReservas({ titulo, filas, vacio, accion, onVerCuenta }) {
                   <td>{r.habitacion_numero}</td>
                   <td>{r.huesped_nombre}<div className="small text-secondary">{r.codigo_reserva} · {r.cantidad_huespedes} pers.</div></td>
                   <td className="text-nowrap small">{larga(r.fecha_inicio)} → {larga(r.fecha_fin)}</td>
-                  <td className="text-end">
-                    <div className="btn-group btn-group-sm">
+                  <td>
+                    <div className="acciones justify-content-end">
                       {onVerCuenta && <button className="btn btn-outline-secondary" onClick={() => onVerCuenta(r.id)} aria-label={`Cuenta de ${r.codigo_reserva}`}>Cuenta</button>}
                       {accion(r)}
                     </div>
@@ -207,10 +228,16 @@ export function DialogoCheckin({ reserva, onCerrar, onListo }) {
     });
   }
 
+  // Solo guía a quien atiende: el servidor vuelve a validar todo al registrar.
+  const motivo = errorCarga ? "No se pudieron cargar los requisitos."
+    : !detalle ? "Cargando requisitos…"
+    : faltan.length ? `Falta: ${faltan.join(", ")}.`
+    : !firma ? "Falta la firma del huésped." : "";
+
   async function enviar(e) {
     e.preventDefault();
+    if (motivo) return;
     await ejecutar(async () => {
-      if (!firma) throw new Error("Falta la firma del huésped.");
       const fd = new FormData();
       fd.append("firma", firma, "firma.png");
       const r = await api(`/api/reservas/${reserva.id}/checkin/`, { metodo: "POST", cuerpo: fd });
@@ -220,7 +247,7 @@ export function DialogoCheckin({ reserva, onCerrar, onListo }) {
 
   return (
     <Modal titulo={`Check-in · ${reserva.codigo_reserva}`} onCerrar={onCerrar} onEnviar={enviar} enviando={enviando}
-           textoEnviar="Registrar check-in" grande>
+           textoEnviar="Registrar check-in" grande pantallaCompleta motivoDeshabilitado={motivo}>
       {errorCarga && <Alerta>{errorCarga}</Alerta>}
       {!detalle && !errorCarga && <Cargando />}
       {detalle && (
@@ -268,6 +295,7 @@ export function DialogoCheckin({ reserva, onCerrar, onListo }) {
 function PadFirma({ onCambio }) {
   const lienzo = useRef(null);
   const dibujando = useRef(false);
+  const hayTrazo = useRef(false); // un toque sin trazo no es una firma
   const [vacio, setVacio] = useState(true);
 
   useEffect(() => {
@@ -302,11 +330,13 @@ function PadFirma({ onCambio }) {
     const ctx = lienzo.current.getContext("2d");
     ctx.lineTo(...punto(e));
     ctx.stroke();
+    hayTrazo.current = true;
     setVacio(false);
   };
   const fin = () => {
     if (!dibujando.current) return;
     dibujando.current = false;
+    if (!hayTrazo.current) return;
     lienzo.current.toBlob((b) => onCambio(b), "image/png");
   };
   const limpiar = () => {
@@ -317,6 +347,7 @@ function PadFirma({ onCambio }) {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.restore();
+    hayTrazo.current = false;
     setVacio(true);
     onCambio(null);
   };
@@ -327,7 +358,7 @@ function PadFirma({ onCambio }) {
               onPointerDown={inicio} onPointerMove={mover} onPointerUp={fin} onPointerLeave={fin} onPointerCancel={fin} />
       <div className="d-flex justify-content-between align-items-center mt-1">
         <span className="small text-secondary">{vacio ? "Sin firma." : "Firma capturada."}</span>
-        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={limpiar} disabled={vacio}>Borrar firma</button>
+        <button type="button" className="btn btn-outline-secondary" onClick={limpiar} disabled={vacio}>Borrar firma</button>
       </div>
     </div>
   );
@@ -344,18 +375,32 @@ export function DialogoCheckout({ reserva, onCerrar, onListo, onVerCuenta }) {
   }, [reserva.id]);
 
   const saldo = Number(detalle?.saldo?.saldo || 0);
+  const [porLimpiar, setPorLimpiar] = useState(true);
 
+  // El servidor ya deja la habitación «por limpiar» al registrar la salida (nunca pisa un mantenimiento).
+  // Si se desmarca la casilla, vuelve a «Limpia» solo si lo estaba antes.
   async function enviar(e) {
     e.preventDefault();
+    if (!detalle) return;
     await ejecutar(async () => {
+      const habitacion = `/api/habitaciones/${detalle.habitacion}/`;
+      const antes = porLimpiar ? null : (await api(habitacion)).estado_limpieza;
       const r = await api(`/api/reservas/${reserva.id}/checkout/`, { metodo: "POST" });
-      onListo(`Check-out registrado: ${r.huesped_nombre}, habitación ${r.habitacion_numero}.`);
+      const hecho = `Check-out registrado: ${r.huesped_nombre}, habitación ${r.habitacion_numero}.`;
+      if (antes === "SUCIA") return onListo(`${hecho} La habitación sigue «por limpiar», como antes de la salida.`);
+      if (antes !== "LIMPIA") return onListo(hecho);
+      try {
+        await api(`${habitacion}estado-limpieza/`, { metodo: "POST", cuerpo: { estado_limpieza: "LIMPIA" } });
+        onListo(`${hecho} La habitación se mantiene como limpia.`);
+      } catch (err) { // la salida ya quedó registrada: no se reintenta
+        onListo(`${hecho} La habitación quedó «por limpiar» porque no se pudo cambiar: ${err.message}`, "warning");
+      }
     });
   }
 
   return (
     <Modal titulo={`Check-out · ${reserva.codigo_reserva}`} onCerrar={onCerrar} onEnviar={enviar} enviando={enviando}
-           textoEnviar="Registrar check-out">
+           textoEnviar="Registrar check-out" motivoDeshabilitado={detalle ? "" : "Cargando la cuenta…"}>
       {errorCarga && <Alerta>{errorCarga}</Alerta>}
       {!detalle && !errorCarga && <Cargando />}
       {detalle && (
@@ -375,7 +420,8 @@ export function DialogoCheckout({ reserva, onCerrar, onListo, onVerCuenta }) {
               {onVerCuenta && <> desde la <button type="button" className="btn btn-link p-0 align-baseline" onClick={() => { onCerrar(); onVerCuenta(reserva.id); }}>cuenta de la reserva</button></>}.
             </Alerta>
           ) : <Alerta tipo="success">La cuenta está saldada.</Alerta>}
-          <p className="small text-secondary mb-0">Al registrar la salida, los datos del huésped se conservan 1 año desde hoy (Ley N° 21.719). Recuerde marcar la habitación «por limpiar» en Habitaciones.</p>
+          <Casilla id="co-limpiar" etiqueta="Marcar habitación por limpiar" marcado={porLimpiar} onCambio={setPorLimpiar} />
+          <p className="small text-secondary mb-0">Al registrar la salida, los datos del huésped se conservan 1 año desde hoy (Ley N° 21.719).</p>
           {error && <div className="mt-3"><Alerta>{error.texto}</Alerta></div>}
         </>
       )}

@@ -88,6 +88,7 @@ python manage.py runserver
   `@demo.hostalterra.cl`, servicios `(demo)`); `--eliminar [--si]` borra solo esos datos y
   `--reiniciar` los recrea. La semilla es fija y las fechas son relativas a hoy.
 - `python manage.py sincronizar_booking` ejecuta la conciliación y los reintentos de sincronización.
+- `python manage.py anonimizar_huespedes [--simular]` anonimiza a los huéspedes con la retención vencida (irreversible).
 - Tests en `gestion/test/` (`python manage.py test gestion`, o `pip install -r requirements-dev.txt && pytest`,
   que también corre los dos archivos escritos con pytest). Plan de pruebas, matriz CU→tests, resultados,
   discrepancias y recomendaciones en `docs/plan_y_resultados_pruebas.md`; actualízalo al agregar tests.
@@ -108,6 +109,10 @@ npm run build    # genera ../static/app (app.js, app.css, index.html)
 **Importante:** `static/app/` se versiona y Render **no ejecuta Node**: tras cambiar algo en
 `frontend/src/`, hay que correr `npm run build` y commitear `static/app/` o el cambio no llega a
 producción. `frontend/node_modules/` y `staticfiles/` están en `.gitignore`.
+
+Ningún paquete puede importar `app.js` (en producción se sirve como `app.<hash>.js` y la app se ejecutaría dos
+veces): un módulo que usen la entrada y un paquete diferido va en `shared` (`manualChunks` en `vite.config.js`).
+El build falla si esto se incumple.
 
 ## Arquitectura
 
@@ -216,10 +221,18 @@ no entra al arqueo de caja porque `Pago` exige reserva. `publico/EnlaceCheckin.j
 firmado del portal. El menú muestra alertas (RF-19) consultadas cada 60 s: reservas pendientes (aviso si
 llega una nueva), llegadas de hoy y solicitudes del portal. En Huéspedes, ADMIN puede anonimizar (RF-22).
 
+Diseño del panel: el menú lateral agrupado está en `admin/MenuLateral.jsx` (iconos en tablet, desplegable en móvil);
+`/app` abre el calendario a ADMIN y el panel del día a recepción. La paleta se limita a `<html class="tema-panel">`
+(`spa.html`, login y registro) porque `estilos.css` también lo cargan el sitio público y el portal. Acciones táctiles
+con la clase `acciones` (44 px); confirmaciones con `ConfirmarModal`, diálogos con `Dialogo` y resultados con
+`AvisoFlotante` (en `crud.jsx`). Los iconos se importan uno a uno (`bootstrap-icons/icons/x.svg?raw`).
+
 El portal del huésped (`publico/portal/Portal.jsx`, ruta `/portal/<token>`, plantilla `portal.html`; `main.jsx` lo monta
 si la página trae `datos-portal`) es el check-in digital: datos, documento, consentimiento, firma y revisión.
-No usa sesión: el token firmado identifica la reserva y la API comprueba su vigencia. La API del portal también expone
-catálogo y solicitudes, pero esta pantalla todavía no los usa.
+No usa sesión: el token firmado identifica la reserva y la API comprueba su vigencia. Las pestañas Servicios y Mis pedidos
+(`CatalogoHuesped.jsx`, `PedidosHuesped.jsx`, carga diferida; reciben todo por props para no importar `app.js`) usan el
+catálogo y las solicitudes (RF-13). El catálogo se mira con el enlace; pedir exige reserva en `CHECKIN`
+(`services.puede_pedir_servicios`).
 
 ### Patrones de diseño (`gestion/patterns.py`)
 

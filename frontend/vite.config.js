@@ -1,9 +1,24 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+// En producción la plantilla carga la entrada con nombre hasheado (app.<hash>.js). Si otro paquete la importa como
+// "./app.js", el navegador la trata como un módulo distinto y la aplicación se ejecuta dos veces: se corta el build.
+const entradaNoSeImporta = {
+  name: "entrada-no-se-importa",
+  generateBundle(_opciones, paquetes) {
+    const todos = Object.values(paquetes).filter((p) => p.type === "chunk");
+    const entradas = new Set(todos.filter((p) => p.isEntry).map((p) => p.fileName));
+    for (const p of todos) {
+      if ([...p.imports, ...p.dynamicImports].some((nombre) => entradas.has(nombre))) {
+        this.error(`${p.fileName} importa el archivo de entrada: agregue el módulo compartido a "shared" en manualChunks.`);
+      }
+    }
+  },
+};
+
 // El build queda en static/app con nombres fijos; Django lo sirve con WhiteNoise y {% static %}.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), entradaNoSeImporta],
   base: "/static/app/",
   build: {
     outDir: "../static/app",
@@ -18,8 +33,10 @@ export default defineConfig({
         assetFileNames: "app[extname]",
         // WhiteNoise hashea la entrada; los chunks compartidos evitan que el panel vuelva a cargarla por la ruta original.
         manualChunks(id) {
-          if (id.includes("/node_modules/")) return "vendor";
-          if (["api.js", "fechas.js", "formatos.js", "rut.js"].some((archivo) => id.endsWith(`/src/${archivo}`))) {
+          // Los iconos solo los usa el panel: se quedan en su paquete y el sitio público no los descarga.
+          if (id.includes("/node_modules/") && !id.includes("/bootstrap-icons/")) return "vendor";
+          // usoPublico.js lo usan el sitio público y el panel (lista de países).
+          if (["api.js", "fechas.js", "formatos.js", "rut.js", "publico/usoPublico.js"].some((archivo) => id.endsWith(`/src/${archivo}`))) {
             return "shared";
           }
         },

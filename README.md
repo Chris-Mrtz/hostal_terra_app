@@ -115,7 +115,7 @@ python manage.py test gestion          # la suite completa debe pasar
 | Administradora (`ADMIN`) | `createsuperuser`, o aprobando una solicitud y asignando el rol | Todo: reportes, usuarios, auditoría, habitaciones, catálogo y borrados |
 | Recepcionista (`RECEPCIONISTA`) | Se registra en `/registro/`; la cuenta queda inactiva hasta que la administradora la aprueba en **Usuarios** | Calendario, reservas, huéspedes, cobros y caja |
 | Visitante | No tiene cuenta | Sitio público (`/`): habitaciones, precios, ubicación, contacto y solicitud de reserva |
-| Huésped | No tiene cuenta | Portal por enlace firmado (`/portal/<token>/`): check-in digital antes de la llegada |
+| Huésped | No tiene cuenta | Portal por enlace firmado (`/portal/<token>/`): check-in digital antes de la llegada; catálogo y, ya alojado, pedidos |
 
 El enlace personal se envía al confirmar una reserva que llega dentro de los próximos
 `CHECKIN_DIAS_ANTICIPACION` días. Para el resto, programe diariamente
@@ -202,6 +202,8 @@ Los resultados, la matriz de casos de uso y el análisis están en
 |---|---|
 | `cargar_demo` | Datos de demostración (`--eliminar`, `--reiniciar`). |
 | `sincronizar_booking` | Conciliación con Booking.com y reintentos de los envíos fallidos. Programar cada 15 min (cron). |
+| `anonimizar_huespedes` | Anonimiza a quienes tienen la retención vencida y sin reservas activas (RF-22). **Irreversible**; `--simular` solo informa. Programar una vez al día. |
+| `enviar_enlaces_checkin` | Envía por correo el enlace de check-in en línea. Programar una vez al día. |
 | `crear_usuarios_prueba` | Usuarios para la prueba de carga (`--eliminar`). **No usar en producción.** |
 
 ## Despliegue en Render
@@ -212,7 +214,9 @@ Los resultados, la matriz de casos de uso y el análisis están en
 3. Definir las variables: `DEBUG=False`, `SECRET_KEY`, `FIELD_ENCRYPTION_KEY`, `DATABASE_URL`,
    `ALLOWED_HOSTS` (dominio de Render), `NUM_PROXIES=1`, `BOOKING_WEBHOOK_SECRET` y
    `DJANGO_SUPERUSER_USERNAME` / `DJANGO_SUPERUSER_EMAIL` / `DJANGO_SUPERUSER_PASSWORD`.
-4. Opcionales: `CARGAR_DEMO=1` crea los datos de ejemplo en cada build; `ELIMINAR_DEMO=1` los borra.
+4. Check-in en línea: `PORTAL_BASE_URL` (URL HTTPS pública, obligatoria para el envío programado de enlaces),
+   `CONTACTO_PRIVACIDAD` (correo que figura en el consentimiento) y las `EMAIL_*` del proveedor de correo.
+5. Opcionales: `CARGAR_DEMO=1` crea los datos de ejemplo en cada build; `ELIMINAR_DEMO=1` los borra.
 
 `build.sh` instala las dependencias y ejecuta `collectstatic`, `migrate`, `createcachetable` y
 `createsuperuser --no-input` (lo omite si ya existe).

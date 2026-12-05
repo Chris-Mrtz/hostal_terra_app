@@ -14,8 +14,15 @@ async function pedir(ruta, opciones = {}) {
   return datos;
 }
 
-export const obtenerResumen = (token) => pedir(`/api/portal/${encodeURIComponent(token)}/`);
+const base = (token) => `/api/portal/${encodeURIComponent(token)}`;
+
+export const obtenerResumen = (token) => pedir(`${base(token)}/`);
+export const obtenerCatalogo = (token) => pedir(`${base(token)}/catalogo/`);
+export const obtenerSolicitudes = (token) => pedir(`${base(token)}/solicitudes/`);
+export const crearSolicitud = (token, servicio, cantidad) => pedir(`${base(token)}/solicitudes/`, {
+  method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify({ servicio, cantidad }),
+});
 
 // FormData (multipart): los archivos viajan como archivos, no en base64.
 export const enviarCheckin = (token, formData) =>
-  pedir(`/api/portal/${encodeURIComponent(token)}/checkin/`, { method: "POST", body: formData });
+  pedir(`${base(token)}/checkin/`, { method: "POST", body: formData });

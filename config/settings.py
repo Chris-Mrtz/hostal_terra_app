@@ -255,10 +255,11 @@ TBK_COMMERCE_CODE = ""                # obligatorios solo en producción
 TBK_API_KEY = ""
 
 PORTAL_BASE_URL = config("PORTAL_BASE_URL", default="http://127.0.0.1:8000" if DEBUG else "")
-CHECKIN_DIAS_ANTICIPACION = 3                   # desde cuántos días antes se envía el enlace
-CHECKIN_FIRMA_EN_PORTAL = False                 # True: el huésped firma en el formulario; False: firma en recepción
-NOMBRE_ESTABLECIMIENTO = "Hostal Terra"
-CONTACTO_PRIVACIDAD = "recepcion@tu-dominio.cl"
+CHECKIN_DIAS_ANTICIPACION = config("CHECKIN_DIAS_ANTICIPACION", default=3, cast=int)  # días antes de la llegada
+CHECKIN_FIRMA_EN_PORTAL = config("CHECKIN_FIRMA_EN_PORTAL", default=False, cast=bool)  # False: firma en recepción
+NOMBRE_ESTABLECIMIENTO = config("NOMBRE_ESTABLECIMIENTO", default="Hostal Terra")
+# Aparece en el consentimiento informado: a dónde escribir para ejercer los derechos sobre los datos personales.
+CONTACTO_PRIVACIDAD = config("CONTACTO_PRIVACIDAD", default="") or "la recepción del establecimiento"
 EMAIL_BACKEND = config("EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend")
 EMAIL_HOST = config("EMAIL_HOST", default="localhost")
 EMAIL_PORT = config("EMAIL_PORT", default=587, cast=int)

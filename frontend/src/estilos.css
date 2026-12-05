@@ -1,20 +1,123 @@
 /* Colores por canal (RF-02). Cada celda lleva además una letra y un texto: no depende solo del color. */
-:root { --c-booking: #1f4e9c; --c-directa: #1d7a46; --c-web: #b45309; --c-sel: #fff3bf; }
+:root { --c-booking: #1f4e9c; --c-directa: #1d7a46; --c-web: #ff7a14; --c-sel: #f3e9c3; }
+
+/* Paleta del panel y del acceso del personal. Se limita a <html class="tema-panel"> porque este archivo también
+   lo cargan el sitio público y el portal del huésped. Contrastes de texto y botones: WCAG AA (4,5:1 o más). */
+:root.tema-panel {
+  --pampa: #d3b96a; /* solo fondo o acento: como texto sobre blanco no cumple contraste */
+  --calafate: #2a2650;
+  --bs-primary: #2f6f78; --bs-primary-rgb: 47, 111, 120;
+  --bs-link-color: #24565d; --bs-link-color-rgb: 36, 86, 93;
+  --bs-link-hover-color: #2a2650; --bs-link-hover-color-rgb: 42, 38, 80;
+  --bs-body-color: #2a2650; --bs-body-color-rgb: 42, 38, 80;
+  --bs-secondary-color: #5b5878; --bs-secondary: #5b5878; --bs-secondary-rgb: 91, 88, 120; /* .text-secondary usa el rgb */
+  --bs-body-bg: #eef2f0; --bs-body-bg-rgb: 238, 242, 240;
+  --bs-border-color: #d3dddb;
+  --bs-danger: #e31212; --bs-danger-rgb: 227, 18, 18;
+  --bs-form-invalid-color: #b00e0e; --bs-form-invalid-border-color: #e31212;
+  --bs-focus-ring-color: rgba(47, 111, 120, .35);
+}
+/* El fondo del panel es gris verdoso; las superficies de trabajo siguen blancas. */
+.tema-panel .form-control:not(:disabled):not([readonly]), .tema-panel .form-select:not(:disabled) { background-color: #fff; }
+.tema-panel .card { --bs-card-bg: #fff; }
+.tema-panel .modal { --bs-modal-bg: #fff; }
+.tema-panel .table { --bs-table-bg: #fff; }
+.tema-panel .list-group { --bs-list-group-bg: #fff; }
+.tema-panel .form-control:focus, .tema-panel .form-select:focus, .tema-panel .form-check-input:focus { border-color: #2f6f78; box-shadow: 0 0 0 .25rem var(--bs-focus-ring-color); }
+.tema-panel .form-check-input:checked { background-color: #2f6f78; border-color: #2f6f78; }
+.tema-panel :focus-visible { outline: 3px solid #2f6f78; outline-offset: 2px; }
+.tema-panel .nav-pills { --bs-nav-pills-link-active-bg: #2f6f78; }
+/* Botones: Bootstrap fija sus colores por variante, no desde --bs-primary. */
+.tema-panel .btn { --bs-btn-focus-shadow-rgb: 47, 111, 120; }
+.tema-panel .btn-primary {
+  --bs-btn-bg: #2f6f78; --bs-btn-border-color: #2f6f78; --bs-btn-hover-bg: #24565d; --bs-btn-hover-border-color: #24565d;
+  --bs-btn-active-bg: #24565d; --bs-btn-active-border-color: #24565d; --bs-btn-disabled-bg: #2f6f78; --bs-btn-disabled-border-color: #2f6f78;
+}
+.tema-panel .btn-outline-primary {
+  --bs-btn-color: #24565d; --bs-btn-border-color: #2f6f78; --bs-btn-hover-bg: #2f6f78; --bs-btn-hover-border-color: #2f6f78;
+  --bs-btn-active-bg: #24565d; --bs-btn-active-border-color: #24565d; --bs-btn-disabled-color: #24565d; --bs-btn-disabled-border-color: #2f6f78;
+}
+.tema-panel .btn-outline-secondary {
+  --bs-btn-color: #5b5878; --bs-btn-border-color: #5b5878; --bs-btn-hover-bg: #5b5878; --bs-btn-hover-border-color: #5b5878;
+  --bs-btn-active-bg: #2a2650; --bs-btn-active-border-color: #2a2650; --bs-btn-disabled-color: #5b5878; --bs-btn-disabled-border-color: #5b5878;
+}
+.tema-panel .btn-outline-success { --bs-btn-color: #146c43; --bs-btn-border-color: #146c43; --bs-btn-hover-bg: #146c43; --bs-btn-hover-border-color: #146c43; }
+.tema-panel .btn-outline-warning { --bs-btn-color: #7a5600; --bs-btn-border-color: #7a5600; --bs-btn-hover-color: #2a2650; --bs-btn-hover-bg: var(--pampa); --bs-btn-hover-border-color: #7a5600; --bs-btn-active-color: #2a2650; --bs-btn-active-bg: var(--pampa); }
+.tema-panel .btn-outline-info { --bs-btn-color: #0b5f73; --bs-btn-border-color: #0b5f73; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #0b5f73; --bs-btn-hover-border-color: #0b5f73; --bs-btn-active-color: #fff; --bs-btn-active-bg: #0b5f73; }
+.tema-panel .btn-danger { --bs-btn-bg: #e31212; --bs-btn-border-color: #e31212; --bs-btn-hover-bg: #b00e0e; --bs-btn-hover-border-color: #b00e0e; --bs-btn-active-bg: #b00e0e; --bs-btn-disabled-bg: #e31212; --bs-btn-disabled-border-color: #e31212; }
+.tema-panel .btn-outline-danger { --bs-btn-color: #b00e0e; --bs-btn-border-color: #e31212; --bs-btn-hover-bg: #b00e0e; --bs-btn-hover-border-color: #b00e0e; --bs-btn-active-bg: #b00e0e; }
+.tema-panel .text-danger { color: #b00e0e !important; }
+.tema-panel .text-success { color: #146c43 !important; }
+/* Menú lateral del panel: con texto desde 992 px, solo iconos en tablet y desplegable en móvil. */
+.panel-principal { max-width: 1480px; }
+.panel-diseno { display: flex; gap: 1rem; align-items: flex-start; }
+.panel-contenido { flex: 1; min-width: 0; }
+.menu-panel { flex: 0 0 13.5rem; position: sticky; top: .75rem; max-height: calc(100vh - 1.5rem); overflow-y: auto; }
+.menu-boton { display: none; }
+.menu-grupo { margin-bottom: .75rem; }
+.menu-titulo { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--bs-secondary-color); margin: 0 0 .25rem .75rem; }
+.menu-lista .nav { gap: .25rem; }
+.menu-enlace { display: flex; align-items: center; gap: .6rem; min-height: 44px; color: var(--bs-body-color); }
+.menu-enlace:hover { background: #fff; color: var(--bs-body-color); }
+.menu-enlace.active:hover { background: #24565d; color: #fff; }
+.menu-insignia { margin-left: auto; }
+.icono { display: inline-flex; flex: none; }
+.icono svg { width: 1.2em; height: 1.2em; }
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .menu-panel { flex-basis: 3.75rem; }
+  .menu-titulo, .menu-texto { display: none; }
+  .menu-grupo + .menu-grupo { border-top: 1px solid var(--bs-border-color); padding-top: .75rem; }
+  .menu-enlace { justify-content: center; position: relative; padding-inline: .5rem; min-width: 44px; }
+  .menu-enlace .icono svg { width: 1.4rem; height: 1.4rem; }
+  .menu-insignia { position: absolute; top: 0; right: 0; font-size: .65rem; }
+}
+@media (max-width: 767.98px) {
+  .panel-diseno { flex-direction: column; align-items: stretch; }
+  .menu-panel { flex: none; position: static; max-height: none; overflow: visible; }
+  .menu-boton { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 44px; background: #fff; }
+  .menu-boton:hover, .menu-boton[aria-expanded="true"] { background: var(--bs-primary); }
+  .menu-lista { display: none; margin-top: .5rem; padding: .5rem; background: #f8faf9; border: 1px solid var(--bs-border-color); border-radius: .5rem; }
+  .menu-lista.abierto { display: block; }
+}
+/* Uso táctil: acciones de tablas, calendario y diálogos con 44 px de alto como mínimo y separadas entre sí. */
+.acciones { display: flex; flex-wrap: wrap; gap: .5rem; }
+.acciones .btn, .tema-panel .modal .btn:not(.btn-link) { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+.tema-panel .modal .btn-close { padding: .9rem; }
+.accion-separada { margin-left: .75rem; }
+.col-acciones { min-width: 19rem; }
+/* Avisos flotantes, esqueletos de carga e indicadores del Panel del día. */
+.avisos { position: fixed; right: 1rem; bottom: 1rem; z-index: 1080; width: min(26rem, calc(100vw - 2rem)); }
+.avisos .toast { background: #fff; }
+.esqueleto { display: block; height: 1rem; margin-bottom: .6rem; border-radius: .25rem; }
+@media (prefers-reduced-motion: reduce) { .placeholder-glow .placeholder { animation: none; } }
+.indicador { color: var(--bs-body-color); cursor: pointer; }
+.indicador:hover { background: #f3f7f6 !important; }
+/* Barra superior de spa.html. */
+.barra-panel { background: var(--calafate); color: #fff; border-bottom: 3px solid var(--pampa); }
+.barra-panel .navbar-brand, .barra-panel a { color: #fff; }
+.barra-panel a:hover { color: #fff; text-decoration-thickness: 2px; }
+.barra-panel :focus-visible { outline-color: #fff; }
+
 .cal-wrap { overflow-x: auto; }
 .cal { border-collapse: separate; border-spacing: 0; min-width: 760px; width: 100%; table-layout: fixed; }
-.cal th, .cal td { border: 1px solid var(--bs-border-color); padding: 0; text-align: center; font-size: .8rem; height: 42px; }
+.cal th, .cal td { border: 1px solid var(--bs-border-color); padding: 0; text-align: center; font-size: .8rem; height: 44px; }
 .cal thead th { background: var(--bs-tertiary-bg); font-weight: 500; height: auto; padding: .25rem 0; }
 .cal .hoy { box-shadow: inset 0 -3px 0 var(--bs-primary); }
 .cal .finde { background: var(--bs-tertiary-bg); }
-.cal .hab { position: sticky; left: 0; z-index: 1; width: 120px; background: var(--bs-body-bg); text-align: left; padding: .25rem .5rem; }
-.cal .libre { cursor: pointer; background: var(--bs-body-bg); }
-.cal .libre:hover, .cal .libre:focus-visible { background: #e7f1ff; outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+.cal .hab { position: sticky; left: 0; z-index: 1; width: 120px; background: #fff; text-align: left; padding: .25rem .5rem; }
+.cal .libre { cursor: pointer; background: #fff; }
+.cal .libre:hover, .cal .libre:focus-visible { background: #e3eeef; outline: 2px solid var(--bs-primary); outline-offset: -2px; }
 .cal .libre.sel { background: var(--c-sel); }
-.cal .libre.sel-ini { box-shadow: inset 3px 0 0 #e8a800; }
+.cal .libre.sel-ini { box-shadow: inset 4px 0 0 var(--bs-primary); }
 .cal .pasado { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(0,0,0,.05) 6px 12px); cursor: not-allowed; }
-.cal .res { color: #fff; font-weight: 500; padding: 0 .25rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cal .res { color: #fff; font-weight: 500; overflow: hidden; }
+.res-boton { display: block; width: 100%; min-height: 44px; padding: 0 .25rem; border: 0; background: transparent; color: inherit; font: inherit; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.cal .res-boton:focus-visible { outline: 3px solid #fff; outline-offset: -4px; box-shadow: inset 0 0 0 6px #2a2650; }
 .res.BOOKING { background: var(--c-booking); } .res.DIRECTA { background: var(--c-directa); } .res.WEB { background: var(--c-web); }
-.res.PENDIENTE { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.18) 0 6px, transparent 6px 12px); }
+.cal .res.WEB { color: #2a2650; } /* sobre el naranja, el texto blanco no alcanza 4,5:1 */
+/* Rayado de pendiente: oscurece los fondos con texto blanco y aclara el naranja con texto oscuro, sin perder contraste. */
+.res.PENDIENTE { background-image: repeating-linear-gradient(45deg, rgba(0,0,0,.25) 0 6px, transparent 6px 12px); }
+.res.WEB.PENDIENTE { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.3) 0 6px, transparent 6px 12px); }
 .leyenda i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: .3rem; }
 .modal-fondo { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1050; overflow-y: auto; }
 /* Firma del check-in: touch-action none evita que el dedo desplace la página mientras firma. */
