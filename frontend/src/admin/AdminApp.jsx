@@ -14,6 +14,7 @@ import Reservas from "./Reservas.jsx";
 import Huespedes from "./Huespedes.jsx";
 import Habitaciones from "./Habitaciones.jsx";
 import Usuarios from "./Usuarios.jsx";
+import Servicios from "./Servicios.jsx";
 import { hoyISO, noches, sumarDias } from "../fechas.js";
 
 const REFRESCO_MS = 60000; // "tiempo real" = consulta al cambiar filtros + refresco cada 60 s (RNF-04, sin WebSockets)
@@ -26,6 +27,7 @@ const MENU = [
   { id: "reservas", texto: "Reservas", listo: true },
   { id: "huespedes", texto: "Huéspedes", listo: true },
   { id: "habitaciones", texto: "Habitaciones", listo: true },
+  { id: "servicios", texto: "Servicios", listo: true },
   { id: "caja", texto: "Caja", listo: true },
   { id: "panel", texto: "Panel del día", listo: true },
   { id: "reportes", texto: "Reportes", admin: true, listo: true },
@@ -67,6 +69,32 @@ function useCalendarioYDisponibilidad(inicio, seleccion, huespedes) {
   }, [inicio, seleccion.desde, seleccion.hasta, huespedes, tick, completo]);
 
   return { cal, disp, errCal, errDisp, cargando, actualizado, refrescar: () => setTick((n) => n + 1) };
+}
+
+// Alertas (RF-19): reservas pendientes nuevas, llegadas de hoy y solicitudes del portal. Se consultan cada 60 s
+// (sin WebSockets); si aumentan las reservas pendientes, se avisa que llegó una nueva.
+function useAlertas(vista) {
+  const [a, setA] = useState({ llegadas: 0, pendientes: 0, solicitudes: 0 });
+  const [nueva, setNueva] = useState(0);
+  const previo = useRef(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => !document.hidden && setTick((n) => n + 1), REFRESCO_MS);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    Promise.all([
+      api("/api/panel-dia/"),
+      api("/api/reservas/", { params: { estado_reserva: "PENDIENTE" } }),
+      api("/api/consumos/", { params: { estado: "PENDIENTE", tipo_operacion: "SOLICITUD_HUESPED" } }),
+    ]).then(([dia, pend, sol]) => {
+      const pendientes = pend.count ?? 0;
+      if (previo.current != null && pendientes > previo.current) setNueva(pendientes - previo.current);
+      previo.current = pendientes;
+      setA({ llegadas: dia.totales.llegadas, pendientes, solicitudes: sol.count ?? 0 });
+    }).catch(() => {});
+  }, [vista, tick]);
+  return { ...a, nueva, descartarNueva: () => setNueva(0) };
 }
 
 export default function AdminApp({ sesion }) {
@@ -111,6 +139,7 @@ export default function AdminApp({ sesion }) {
     api("/api/usuarios/", { params: { pendientes: "true" } }).then((r) => setPendientes(r.count ?? 0)).catch(() => {});
   }, [sesion.es_admin, vista, tickPend]);
   const { cal, disp, errCal, errDisp, cargando, actualizado, refrescar } = useCalendarioYDisponibilidad(inicio, seleccion, huespedes);
+  const alertas = useAlertas(vista);
 
   // Selección en dos clics: llegada y luego salida (las noches son [llegada, salida)).
   const elegirDia = useCallback((d, habId) => {
@@ -140,12 +169,22 @@ export default function AdminApp({ sesion }) {
             <li className="nav-item" key={m.id}>
               <Link to={rutaDe(m.id)} className={`nav-link text-nowrap ${vista === m.id ? "active" : ""}`} aria-current={vista === m.id ? "page" : undefined}>
                 {m.texto}{!m.listo && <span className="badge text-bg-light border ms-1">próximo</span>}
+                {m.id === "servicios" && alertas.solicitudes > 0 && <span className="badge text-bg-warning ms-1" title="Solicitudes de huéspedes pendientes">{alertas.solicitudes}</span>}
+                {m.id === "panel" && alertas.llegadas > 0 && <span className="badge text-bg-info ms-1" title="Llegadas de hoy">{alertas.llegadas}</span>}
+                {m.id === "reservas" && alertas.pendientes > 0 && <span className="badge text-bg-warning ms-1" title="Reservas pendientes de confirmar">{alertas.pendientes}</span>}
                 {m.id === "usuarios" && pendientes > 0 && <span className="badge text-bg-warning ms-1" title="Cuentas pendientes de aprobación">{pendientes}</span>}
               </Link>
             </li>
           ))}
         </ul>
       </nav>
+
+      {alertas.nueva > 0 && (
+        <Alerta tipo="info" onCerrar={alertas.descartarNueva}>
+          {alertas.nueva === 1 ? "Llegó una reserva nueva pendiente de confirmar." : `Llegaron ${alertas.nueva} reservas nuevas pendientes de confirmar.`}{" "}
+          <Link to={rutaDe("reservas")} onClick={alertas.descartarNueva}>Ver reservas</Link>
+        </Alerta>
+      )}
 
       {aviso && <div className="alert alert-success alert-dismissible" role="status">{aviso}<button className="btn-close" aria-label="Cerrar" onClick={() => setAviso("")} /></div>}
 
@@ -157,6 +196,8 @@ export default function AdminApp({ sesion }) {
         <PanelDia onVerCuenta={setCuentaId} onCambio={refrescar} />
       ) : vista === "auditoria" && sesion.es_admin ? (
         <Auditoria />
+      ) : vista === "servicios" ? (
+        <Servicios esAdmin={sesion.es_admin} />
       ) : vista === "caja" ? (
         <Caja esAdmin={sesion.es_admin} />
       ) : vista === "reservas" ? (

@@ -31,6 +31,19 @@ export default function Huespedes({ esAdmin }) {
     }
   }
 
+  // RF-22 (Leyes N° 19.628 y N° 21.719): borra los datos personales y los documentos; conserva reservas y pagos.
+  async function anonimizar(h) {
+    if (!window.confirm(`¿Anonimizar a ${h.nombres} ${h.apellidos}? Se borran sus datos personales y documentos de forma irreversible; sus reservas y pagos se conservan.`)) return;
+    setMensaje(null);
+    try {
+      await api(`/api/huespedes/${h.id}/anonimizar/`, { metodo: "POST" });
+      setMensaje({ tipo: "success", texto: "Huésped anonimizado: sus datos personales fueron eliminados." });
+      recargar();
+    } catch (e) {
+      setMensaje({ tipo: "danger", texto: e.message });
+    }
+  }
+
   return (
     <section aria-labelledby="t-huespedes">
       <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
@@ -60,6 +73,7 @@ export default function Huespedes({ esAdmin }) {
                 <td className="text-end text-nowrap">
                   <div className="btn-group btn-group-sm">
                     {!h.anonimizado && <button className="btn btn-outline-primary" onClick={() => setEditando(h)} aria-label={`Editar a ${h.nombres} ${h.apellidos}`}>Editar</button>}
+                    {esAdmin && !h.anonimizado && <button className="btn btn-outline-warning" onClick={() => anonimizar(h)} aria-label={`Anonimizar a ${h.nombres} ${h.apellidos}`}>Anonimizar</button>}
                     {esAdmin && <button className="btn btn-outline-danger" onClick={() => eliminar(h)} aria-label={`Eliminar a ${h.nombres} ${h.apellidos}`}>Eliminar</button>}
                   </div>
                 </td>
@@ -71,7 +85,7 @@ export default function Huespedes({ esAdmin }) {
       </div>
       {cargando && <Cargando />}
       <Paginacion pagina={pagina} total={count} onCambiar={setPagina} />
-      {!esAdmin && <p className="small text-secondary mt-2 mb-0">Solo la administradora puede eliminar huéspedes.</p>}
+      {!esAdmin && <p className="small text-secondary mt-2 mb-0">Solo la administradora puede eliminar o anonimizar huéspedes.</p>}
 
       {editando && (
         <FormularioHuesped huesped={editando === "nuevo" ? null : editando} onCerrar={() => setEditando(null)}

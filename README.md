@@ -117,8 +117,13 @@ python manage.py test gestion          # la suite completa debe pasar
 | Visitante | No tiene cuenta | Sitio público (`/`): habitaciones, precios, ubicación, contacto y solicitud de reserva |
 | Huésped | No tiene cuenta | Portal por enlace firmado (`/portal/<token>/`): pre-registro y catálogo |
 
-Pantallas: Calendario y disponibilidad, Reservas (con la cuenta de cobros), Huéspedes,
-Habitaciones, Caja, Reportes y Usuarios.
+Pantallas: Calendario y disponibilidad, Reservas (con la cuenta de cobros y el enlace de pre-registro con QR),
+Huéspedes (con anonimización), Habitaciones, Servicios (punto de venta, solicitudes del portal, arriendos, historial
+y catálogo), Caja, Panel del día, Reportes, Usuarios y Auditoría. El menú muestra alertas de reservas nuevas,
+llegadas de hoy y solicitudes pendientes.
+
+Portal del huésped (`/portal/<token>/`, desde el celular): pre-registro con documento y consentimiento, catálogo de
+servicios y seguimiento de sus pedidos.
 
 ## Sitio público y panel del personal
 
