@@ -8,27 +8,64 @@ const BASE = import.meta.env.BASE_URL;
 
 export const HOSTAL = {
   nombre: "Hostal Terra",
+  calle: "Blanco Encalada 974", // calle, localidad y región: datos estructurados para los buscadores
+  localidad: "Puerto Natales",
+  region: "Magallanes y de la Antártica Chilena",
   ciudad: "Puerto Natales, Región de Magallanes y de la Antártica Chilena",
-  direccion: "", // EDITAR. Ej.: "Calle 123, Puerto Natales". Activa el mapa y el botón "Cómo llegar".
+  direccion: "Blanco Encalada 974, Puerto Natales", // activa el botón "Cómo llegar"
   telefono: "", // EDITAR. Ej.: "+56 61 222 3344"
   whatsapp: "", // EDITAR. Solo dígitos con código de país. Ej.: "56912345678"
-  email: "", // EDITAR
+  email: "contacto@hostalterra.cl",
   horarioRecepcion: "", // EDITAR. Ej.: "Todos los días, de 8:00 a 22:00"
   horaCheckin: "", // EDITAR. Ej.: "15:00"
   horaCheckout: "", // EDITAR. Ej.: "12:00"
   instagram: "", // EDITAR. URL completa
-  // Coordenadas para el mapa. Por defecto, el centro de Puerto Natales: AJUSTAR a la ubicación real del hostal.
-  mapa: { lat: -51.7309, lng: -72.4977 },
-  // Foto grande de la portada (horizontal, mínimo 1600 px de ancho). Vacía = se usa la ilustración de relieve.
+  // TODO: coordenadas reales del hostal (en Google Maps: clic derecho sobre el lugar). Mientras sea null no se
+  // muestra el mapa incrustado, para no marcar un punto equivocado. Ej.: { lat: -51.7300, lng: -72.5000 }
+  mapa: null,
+  // Foto grande de la portada (horizontal, mínimo 1600 px de ancho). Vacía = se usa la foto principal de una
+  // habitación y, si ninguna tiene fotos, la ilustración de relieve.
   // Ej.: `${BASE}fotos/portada.jpg`  (el archivo va en frontend/public/fotos/portada.jpg)
   fotoPortada: "",
 };
 
+export const PORTADA = {
+  titulo: "Habitaciones con baño privado en Puerto Natales",
+  bajada: "Su base en Puerto Natales para visitar Torres del Paine. Reserve directo con el hostal y vea en el momento qué habitaciones están libres.",
+};
+
+// Franja bajo el buscador de la portada. "id" elige el icono (ver Inicio.jsx).
+export const CONFIANZA = [
+  { id: "bano", texto: "Baño privado" },
+  { id: "directa", texto: "Reserva directa" },
+  { id: "comision", texto: "Sin comisión de intermediarios" },
+  { id: "confirmacion", texto: "Confirmación del hostal" },
+];
+
+// Indicaciones de llegada (página Ubicación). Las que tengan el texto vacío no se muestran.
+export const COMO_LLEGAR = [
+  { desde: "Desde el terminal de buses", texto: "" }, // TODO: cómo llegar desde el terminal de buses
+  { desde: "Desde el aeropuerto", texto: "" }, // TODO: cómo llegar desde el aeropuerto
+];
+
+// Reseñas REALES de huéspedes. Con la lista vacía la sección no se muestra. No invente reseñas ni notas.
+// "fuente" es el enlace a la publicación original (opcional).
+export const RESENAS = [
+  // { autor: "Nombre", origen: "Ciudad o país", texto: "Texto tal como lo escribió", fuente: "https://..." },
+];
+
+// Aviso de temporada alta: meses (1 a 12) en que se muestra.
+export const TEMPORADA_ALTA = {
+  meses: [10, 11, 12, 1, 2, 3],
+  texto: "Temporada alta (octubre a marzo): le recomendamos reservar con anticipación.",
+};
+
 // Fotos del hostal en general (fachada, living, desayunador, entorno...). Se muestran en la portada.
 // Copie los archivos a frontend/public/fotos/ y descomente/agregue líneas. "alt" describe la imagen
-// para quien no puede verla: es obligatorio. Las fotos de cada HABITACIÓN se suben desde el panel (Habitaciones > Fotos).
+// para quien no puede verla: es obligatorio. "ancho" y "alto" (opcionales, en píxeles) evitan saltos de diseño.
+// Las fotos de cada HABITACIÓN se suben desde el panel (Habitaciones > Fotos).
 export const FOTOS_HOSTAL = [
-  // { src: `${BASE}fotos/fachada.jpg`, alt: "Fachada del hostal con la cordillera al fondo" },
+  // { src: `${BASE}fotos/fachada.jpg`, alt: "Fachada del hostal con la cordillera al fondo", ancho: 1600, alto: 1200 },
   // { src: `${BASE}fotos/living.jpg`, alt: "Sala de estar con sillones y ventanal" },
   // { src: `${BASE}fotos/desayuno.jpg`, alt: "Mesa del desayuno" },
 ];
@@ -71,4 +108,6 @@ export const PREGUNTAS = [
 ];
 
 export const urlComoLlegar = (direccion) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${direccion}, Puerto Natales, Chile`)}`;
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${direccion}, Chile`)}`;
+
+export const urlWhatsApp = (numero) => `https://wa.me/${numero.replace(/\D/g, "")}`;

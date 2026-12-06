@@ -31,7 +31,7 @@ export function ListaTipos({ catalogo, nivel: Nivel = "h3" }) {
             <div>
               <Nivel>{t.nombre}</Nivel>
               <p>{DESCRIPCION_TIPO[t.tipo] || ""}</p>
-              <Link to="/reservar" className="tp-btn tp-btn-sec">Ver fechas libres</Link>
+              <Link to={`/reservar?tipo=${t.tipo}`} className="tp-btn tp-btn-sec">Reservar {t.nombre}</Link>
             </div>
             <dl className="tp-datos">
               <dt>Precio por noche</dt>

@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { HOSTAL } from "./contenido.js";
+import { hoyISO } from "../fechas.js";
+import { IconoSitio } from "./componentes.jsx";
+import { HOSTAL, TEMPORADA_ALTA, urlWhatsApp } from "./contenido.js";
+import whatsapp from "bootstrap-icons/icons/whatsapp.svg?raw";
 
 const ENLACES = [
   { a: "/", texto: "Inicio", fin: true },
@@ -11,12 +14,43 @@ const ENLACES = [
   { a: "/contacto", texto: "Contacto" },
 ];
 
+// Datos del alojamiento para los buscadores (schema.org), tomados de contenido.js. Los campos vacíos se omiten y
+// no se publican calificaciones ni reseñas.
+function datosEstructurados() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Hostel",
+    name: HOSTAL.nombre,
+    url: `${window.location.origin}/`,
+    address: {
+      "@type": "PostalAddress", streetAddress: HOSTAL.calle || undefined, addressLocality: HOSTAL.localidad,
+      addressRegion: HOSTAL.region, addressCountry: "CL",
+    },
+    email: HOSTAL.email || undefined,
+    telephone: HOSTAL.telefono || undefined,
+    image: HOSTAL.fotoPortada ? new URL(HOSTAL.fotoPortada, window.location.origin).href : undefined,
+    checkinTime: HOSTAL.horaCheckin || undefined,
+    checkoutTime: HOSTAL.horaCheckout || undefined,
+    geo: HOSTAL.mapa ? { "@type": "GeoCoordinates", latitude: HOSTAL.mapa.lat, longitude: HOSTAL.mapa.lng } : undefined,
+    sameAs: HOSTAL.instagram ? [HOSTAL.instagram] : undefined,
+  };
+}
+
 // Marco del sitio público: cabecera, contenido (Outlet) y pie.
 export default function PublicoLayout() {
   const { pathname } = useLocation();
   const [menu, setMenu] = useState(false);
   const principal = useRef(null);
   const primera = useRef(true);
+  const temporadaAlta = TEMPORADA_ALTA.meses.includes(Number(hoyISO().slice(5, 7)));
+
+  useEffect(() => {
+    const etiqueta = document.createElement("script");
+    etiqueta.type = "application/ld+json";
+    etiqueta.textContent = JSON.stringify(datosEstructurados()); // JSON.stringify descarta los valores undefined
+    document.head.appendChild(etiqueta);
+    return () => etiqueta.remove();
+  }, []);
 
   // Al cambiar de página: vuelve arriba y mueve el foco al contenido (teclado y lectores de pantalla).
   useEffect(() => {
@@ -41,12 +75,13 @@ export default function PublicoLayout() {
           </nav>
         </div>
       </header>
+      {temporadaAlta && <div className="tp-temporada"><p className="tp-ancho">{TEMPORADA_ALTA.texto}</p></div>}
 
       <main id="contenido" ref={principal} tabIndex={-1} style={{ outline: "none" }}>
         <Outlet />
       </main>
 
-      <footer className="tp-pie tp-oscuro">
+      <footer className={`tp-pie tp-oscuro ${HOSTAL.whatsapp ? "tp-pie-con-flotante" : ""}`}>
         <div className="tp-ancho">
           <div>
             <section>
@@ -76,6 +111,14 @@ export default function PublicoLayout() {
           </p>
         </div>
       </footer>
+
+      {/* En /reservar se oculta en pantallas angostas para no tapar los botones de la reserva. */}
+      {HOSTAL.whatsapp && (
+        <a className={`tp-whatsapp ${pathname === "/reservar" ? "tp-whatsapp-reservar" : ""}`} href={urlWhatsApp(HOSTAL.whatsapp)}
+           target="_blank" rel="noopener noreferrer" aria-label="Escribir por WhatsApp (se abre en otra pestaña)">
+          <IconoSitio svg={whatsapp} />
+        </a>
+      )}
     </>
   );
 }

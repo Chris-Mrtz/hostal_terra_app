@@ -1,9 +1,31 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { PaisajeHorizonte, FormBusqueda, MarcoFoto } from "./componentes.jsx";
+import { clp } from "../fechas.js";
+import { PaisajeHorizonte, FormBusqueda, GaleriaHostal, IconoSitio, MarcoFoto, Resenas } from "./componentes.jsx";
 import { ListaTipos } from "./Habitaciones.jsx";
-import { COMO_RESERVAR, ESPACIOS_FOTO, ESPACIOS_FOTO_HOSTAL, FOTOS_HOSTAL, HOSTAL } from "./contenido.js";
-import { useCatalogo, useTitulo } from "./usoPublico.js";
+import { COMO_RESERVAR, CONFIANZA, ESPACIOS_FOTO, ESPACIOS_FOTO_HOSTAL, FOTOS_HOSTAL, HOSTAL, PORTADA, RESENAS } from "./contenido.js";
+import { conAncho, useCatalogo, useTitulo } from "./usoPublico.js";
+import bano from "bootstrap-icons/icons/droplet.svg?raw";
+import directa from "bootstrap-icons/icons/calendar2-check.svg?raw";
+import comision from "bootstrap-icons/icons/percent.svg?raw";
+import confirmacion from "bootstrap-icons/icons/patch-check.svg?raw";
+
+const ICONOS = { bano, directa, comision, confirmacion };
+
+// Foto de portada: la configurada en contenido.js o, si no hay, la principal de una habitación (la versión de
+// 960 px en pantallas angostas y la original en las anchas). Es decorativa: el título ya dice lo que importa.
+function FotoPortada({ habitaciones }) {
+  const [fallida, setFallida] = useState("");
+  const deHabitacion = habitaciones.find((h) => h.fotos?.length)?.fotos[0].url;
+  const url = HOSTAL.fotoPortada || deHabitacion;
+  if (!url || url === fallida) return <PaisajeHorizonte />;
+  return (
+    <picture className="tp-portada">
+      {!HOSTAL.fotoPortada && <source media="(max-width: 960px)" srcSet={conAncho(url, 960)} />}
+      <img src={url} alt="" width="1600" height="1200" decoding="async" onError={() => setFallida(url)} />
+    </picture>
+  );
+}
 
 export default function Inicio() {
   useTitulo("");
@@ -11,6 +33,8 @@ export default function Inicio() {
   const catalogo = useCatalogo();
   const [b, setB] = useState({ desde: "", hasta: "", huespedes: 2 });
   const maxHuespedes = catalogo.habitaciones.length ? Math.max(...catalogo.habitaciones.map((h) => h.capacidad_plazas)) : 4;
+
+  const precioMinimo = catalogo.habitaciones.length ? Math.min(...catalogo.habitaciones.map((h) => h.precio_noche)) : null;
 
   // La búsqueda de la portada solo lleva las fechas a /reservar (que consulta la disponibilidad real).
   const buscar = () => {
@@ -23,15 +47,16 @@ export default function Inicio() {
 
   return (
     <>
-      <section
-        className={`tp-hero tp-oscuro ${HOSTAL.fotoPortada ? "tp-hero-foto" : ""}`} aria-labelledby="t-hero"
-        style={HOSTAL.fotoPortada ? { backgroundImage: `linear-gradient(180deg, rgba(42,38,80,.74), rgba(42,38,80,.9)), url("${HOSTAL.fotoPortada}")` } : undefined}
-      >
-        {!HOSTAL.fotoPortada && <PaisajeHorizonte />}
+      <section className="tp-hero tp-oscuro" aria-labelledby="t-hero">
+        <FotoPortada habitaciones={catalogo.habitaciones} />
         <div className="tp-ancho">
-          <h1 id="t-hero">Habitaciones con baño privado en Puerto Natales</h1>
-          <p className="tp-bajada">Reserve directo con el hostal. Vea en el momento qué habitaciones están libres para sus fechas.</p>
+          <h1 id="t-hero">{PORTADA.titulo}</h1>
+          <p className="tp-bajada">{PORTADA.bajada}</p>
+          {precioMinimo !== null && <p className="tp-desde">Desde <strong>{clp(precioMinimo)}</strong> por noche</p>}
           <FormBusqueda idp="h" {...b} maxHuespedes={maxHuespedes} onCambio={setB} onBuscar={buscar} />
+          <ul className="tp-confianza">
+            {CONFIANZA.map((c) => <li key={c.id}><IconoSitio svg={ICONOS[c.id]} />{c.texto}</li>)}
+          </ul>
         </div>
       </section>
 
@@ -44,11 +69,7 @@ export default function Inicio() {
         <section className="tp-seccion tp-ancho" style={{ paddingTop: 0 }} aria-labelledby="t-hostal">
           <h2 id="t-hostal">El hostal</h2>
           {FOTOS_HOSTAL.length > 0 ? (
-            <div className={`tp-fotos-hostal tp-n${Math.min(FOTOS_HOSTAL.length, 4)}`}>
-              {FOTOS_HOSTAL.slice(0, 4).map((f) => (
-                <figure key={f.src}><img src={f.src} alt={f.alt} loading="lazy" decoding="async" /></figure>
-              ))}
-            </div>
+            <GaleriaHostal fotos={FOTOS_HOSTAL} titulo="El hostal" />
           ) : (
             <div className={`tp-fotos-hostal tp-n${Math.min(ESPACIOS_FOTO_HOSTAL.length, 4)}`}>
               {ESPACIOS_FOTO_HOSTAL.slice(0, 4).map((etiqueta) => (
@@ -58,6 +79,8 @@ export default function Inicio() {
           )}
         </section>
       )}
+
+      <Resenas resenas={RESENAS} titulo="Lo que dicen quienes se han alojado" />
 
       <section className="tp-seccion tp-ancho" style={{ paddingTop: 0 }} aria-labelledby="t-como">
         <h2 id="t-como">Cómo reservar</h2>

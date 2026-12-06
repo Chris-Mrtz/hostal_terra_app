@@ -2,8 +2,37 @@ import React, { useEffect, useRef, useState } from "react";
 import { hoyISO, sumarDias } from "../fechas.js";
 import { conAncho } from "./usoPublico.js";
 
+// Icono decorativo (SVG de Bootstrap Icons importado con ?raw); el texto de al lado da el significado.
+// No importe aquí un icono que también use el panel: el build se corta (ver vite.config.js).
+export function IconoSitio({ svg }) {
+  return <span className="tp-icono" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+// Reseñas reales configuradas en contenido.js; con la lista vacía no se muestra nada.
+export function Resenas({ resenas, titulo }) {
+  if (!resenas.length) return null;
+  return (
+    <section className="tp-seccion tp-ancho" style={{ paddingTop: 0 }} aria-labelledby="t-resenas">
+      <h2 id="t-resenas">{titulo}</h2>
+      <ul className="tp-resenas">
+        {resenas.map((r) => (
+          <li key={`${r.autor}-${r.texto}`}>
+            <figure>
+              <blockquote><p>{r.texto}</p></blockquote>
+              <figcaption>
+                <strong>{r.autor}</strong>{r.origen && `, ${r.origen}`}
+                {r.fuente && <> · <a href={r.fuente} target="_blank" rel="noopener noreferrer">Ver publicación<span className="tp-solo-lector"> de {r.autor}</span></a></>}
+              </figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 // Horizonte de Última Esperanza: relieve en tres capas, con las torres de la cordillera al fondo. Decorativo (aria-hidden).
-// Se usa cuando la portada no tiene foto propia (HOSTAL.fotoPortada).
+// Se usa cuando la portada no tiene foto.
 export function PaisajeHorizonte() {
   return (
     <svg className="tp-paisaje" viewBox="0 0 1440 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -104,7 +133,7 @@ export function Galeria({ fotos, nombre }) {
   return (
     <div className="tp-galeria">
       <button type="button" className="tp-galeria-principal" onClick={() => setVisor(true)} aria-label={`Ampliar: ${textoAlt(actual, nombre, k)}`}>
-        <img src={conAncho(actual.url, 960)} alt="" loading={k === 0 ? "eager" : "lazy"} decoding="async" />
+        <img src={conAncho(actual.url, 960)} alt={textoAlt(actual, nombre, k)} width="960" height="720" loading="lazy" decoding="async" />
         {fotos.length > 1 && <span className="tp-galeria-cuenta" aria-hidden="true">{k + 1} / {fotos.length}</span>}
       </button>
       {fotos.length > 1 && (
@@ -112,7 +141,7 @@ export function Galeria({ fotos, nombre }) {
           {fotos.map((f, n) => (
             <li key={f.id}>
               <button type="button" aria-label={`Ver foto ${n + 1} de ${fotos.length}`} aria-current={n === k ? "true" : undefined} onClick={() => setI(n)}>
-                <img src={conAncho(f.url, 480)} alt="" loading="lazy" decoding="async" />
+                <img src={conAncho(f.url, 480)} alt={textoAlt(f, nombre, n)} width="480" height="360" loading="lazy" decoding="async" />
               </button>
             </li>
           ))}
@@ -154,7 +183,7 @@ export function VisorFotos({ fotos, indice = 0, titulo, onCerrar }) {
           <button type="button" className="tp-visor-cerrar" onClick={() => ref.current?.close()} autoFocus>Cerrar</button>
         </div>
         <div className="tp-visor-imagen">
-          <img src={foto.url} alt={textoAlt(foto, titulo, i)} />
+          <img src={foto.url} alt={textoAlt(foto, titulo, i)} width="1600" height="1200" />
           {fotos.length > 1 && (
             <>
               <button type="button" className="tp-visor-flecha tp-visor-ant" onClick={() => mover(-1)} aria-label="Foto anterior">‹</button>
@@ -165,6 +194,26 @@ export function VisorFotos({ fotos, indice = 0, titulo, onCerrar }) {
         <p className="tp-visor-pie" aria-live="polite">Foto {i + 1} de {fotos.length}{foto.descripcion ? `. ${foto.descripcion}` : ""}</p>
       </div>
     </dialog>
+  );
+}
+
+// Fotos del hostal (contenido.js): mosaico en el que cada foto abre el mismo visor ampliado.
+export function GaleriaHostal({ fotos, titulo }) {
+  const [abierta, setAbierta] = useState(null);
+  const paraVisor = fotos.map((f) => ({ id: f.src, url: f.src, descripcion: f.alt }));
+  return (
+    <>
+      <div className={`tp-fotos-hostal tp-n${Math.min(fotos.length, 4)}`}>
+        {fotos.map((f, n) => (
+          <figure key={f.src}>
+            <button type="button" onClick={() => setAbierta(n)} aria-label={`Ampliar: ${f.alt}`}>
+              <img src={f.src} alt={f.alt} width={f.ancho || 1600} height={f.alto || 1200} loading="lazy" decoding="async" />
+            </button>
+          </figure>
+        ))}
+      </div>
+      {abierta !== null && <VisorFotos fotos={paraVisor} indice={abierta} titulo={titulo} onCerrar={() => setAbierta(null)} />}
+    </>
   );
 }
 
