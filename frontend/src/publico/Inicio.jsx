@@ -1,28 +1,13 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { clp } from "../fechas.js";
-import { PaisajeHorizonte, FormBusqueda, GaleriaHostal, MarcoFoto, Resenas } from "./componentes.jsx";
+import { FormBusqueda, GaleriaHostal, MarcoFoto, Resenas } from "./componentes.jsx";
 import { CalendarioCheck, Gota, Porcentaje, SelloCheck } from "./iconos.jsx";
 import { ListaTipos } from "./Habitaciones.jsx";
 import { COMO_RESERVAR, CONFIANZA, ESPACIOS_FOTO, ESPACIOS_FOTO_HOSTAL, FOTOS_HOSTAL, HOSTAL, PORTADA, RESENAS } from "./contenido.js";
-import { conAncho, useCatalogo, useTitulo } from "./usoPublico.js";
+import { useCatalogo, useTitulo } from "./usoPublico.js";
 
 const ICONOS = { bano: Gota, directa: CalendarioCheck, comision: Porcentaje, confirmacion: SelloCheck };
-
-// Foto de portada: la configurada en contenido.js o, si no hay, la principal de una habitación (la versión de
-// 960 px en pantallas angostas y la original en las anchas). Es decorativa: el título ya dice lo que importa.
-function FotoPortada({ habitaciones }) {
-  const [fallida, setFallida] = useState("");
-  const deHabitacion = habitaciones.find((h) => h.fotos?.length)?.fotos[0].url;
-  const url = HOSTAL.fotoPortada || deHabitacion;
-  if (!url || url === fallida) return <PaisajeHorizonte />;
-  return (
-    <picture className="tp-portada">
-      {!HOSTAL.fotoPortada && <source media="(max-width: 960px)" srcSet={conAncho(url, 960)} />}
-      <img src={url} alt="" width="1500" height="1000" fetchpriority="high" decoding="async" onError={() => setFallida(url)} />
-    </picture>
-  );
-}
 
 export default function Inicio() {
   useTitulo("");
@@ -45,7 +30,6 @@ export default function Inicio() {
   return (
     <>
       <section className="tp-hero tp-oscuro" aria-labelledby="t-hero">
-        <FotoPortada habitaciones={catalogo.habitaciones} />
         <div className="tp-ancho">
           <div className="tp-hero-texto">
             <h1 id="t-hero">{PORTADA.titulo}</h1>
@@ -62,13 +46,13 @@ export default function Inicio() {
         </div>
       </section>
 
-      <section className="tp-seccion tp-ancho" aria-labelledby="t-hab">
+      <section className="tp-ancho tp-panel" aria-labelledby="t-hab">
         <h2 id="t-hab">Nuestras habitaciones</h2>
         <ListaTipos catalogo={catalogo} />
       </section>
 
       {(FOTOS_HOSTAL.length > 0 || ESPACIOS_FOTO) && (
-        <section className="tp-seccion tp-ancho" style={{ paddingTop: 0 }} aria-labelledby="t-hostal">
+        <section className="tp-ancho tp-panel" aria-labelledby="t-hostal">
           <h2 id="t-hostal">El hostal</h2>
           {FOTOS_HOSTAL.length > 0 ? (
             <GaleriaHostal fotos={FOTOS_HOSTAL} titulo="El hostal" />
@@ -84,7 +68,7 @@ export default function Inicio() {
 
       <Resenas resenas={RESENAS} titulo="Lo que dicen quienes se han alojado" />
 
-      <section className="tp-seccion tp-ancho" style={{ paddingTop: 0 }} aria-labelledby="t-como">
+      <section className="tp-ancho tp-panel" aria-labelledby="t-como">
         <h2 id="t-como">Cómo reservar</h2>
         <ol className="tp-pasos">
           {COMO_RESERVAR.map((p) => (
@@ -94,19 +78,6 @@ export default function Inicio() {
             </li>
           ))}
         </ol>
-      </section>
-
-      <section className="tp-banda tp-oscuro tp-seccion" aria-labelledby="t-donde">
-        <div className="tp-ancho">
-          <div>
-            <h2 id="t-donde">Estamos en Puerto Natales</h2>
-            <p style={{ margin: 0 }}>{HOSTAL.direccion || HOSTAL.ciudad}</p>
-          </div>
-          <div style={{ display: "flex", gap: ".8rem", flexWrap: "wrap" }}>
-            <Link to="/ubicacion" className="tp-btn tp-btn-sec" style={{ color: "var(--tp-escarcha)", borderColor: "var(--tp-escarcha)" }}>Ver ubicación</Link>
-            <Link to="/reservar" className="tp-btn tp-btn-acento">Reservar</Link>
-          </div>
-        </div>
       </section>
     </>
   );

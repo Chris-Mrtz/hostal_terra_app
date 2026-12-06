@@ -19,7 +19,7 @@
   --tp-error: #9b2c2c;
   --tp-display: "Playfair Display", Georgia, serif;
   --tp-cuerpo: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: var(--tp-escarcha);
+  background: var(--tp-calafate); /* se ve mientras carga la foto de fondo */
   color: var(--tp-calafate);
   font-family: var(--tp-cuerpo);
   font-size: 1.0625rem;
@@ -36,8 +36,13 @@
 .tp :focus-visible { outline: 3px solid var(--tp-estrecho); outline-offset: 3px; border-radius: 2px; }
 .tp-oscuro :focus-visible { outline-color: var(--tp-acento); }
 .tp-ancho { max-width: 1200px; margin: 0 auto; padding: 0 1.25rem; }
-/* Solo arriba y abajo: el margen lateral lo da .tp-ancho en el mismo elemento. */
-.tp-seccion { padding-top: 4rem; padding-bottom: 4rem; }
+/* Panel claro sobre la foto de fondo (va junto a .tp-ancho). */
+.tp-panel { width: calc(100% - 2.5rem); max-width: 1160px; margin: 1.5rem auto; padding: 2.25rem 2rem; background: rgba(248, 249, 248, .95); border-radius: 16px; }
+.tp-panel > :last-child { margin-bottom: 0; }
+@media (max-width: 599px) { .tp-panel { width: calc(100% - 1.5rem); padding: 1.5rem 1.1rem; } }
+/* En páginas cortas el pie queda igual al final de la pantalla. */
+.tp #root { display: flex; flex-direction: column; min-height: 100vh; }
+.tp #root > main { flex: 1 0 auto; }
 .tp-tenue { color: var(--tp-tenue); }
 .tp-solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tp-saltar { position: absolute; left: -999px; top: .5rem; background: var(--tp-blanco); padding: .5rem 1rem; z-index: 100; }
@@ -76,19 +81,18 @@
 }
 
 /* Portada */
-.tp-hero { position: relative; overflow: hidden; background: var(--tp-calafate); color: #fff; padding: 4.5rem 0 2.5rem; }
-.tp-hero > .tp-ancho { position: relative; z-index: 1; }
+.tp-hero { color: #fff; padding: 4.5rem 0 1rem; }
 .tp-hero-texto { max-width: 600px; }
 .tp-hero h1 { font-size: clamp(2.4rem, 4.5vw, 3.75rem); line-height: 1.1; color: #fff; }
 .tp-hero .tp-bajada { font-size: 1.1rem; line-height: 1.55; color: #e2e8f0; margin-bottom: 1.4rem; }
-.tp-paisaje { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 62%; z-index: 0; pointer-events: none; }
-/* Foto de portada: degradado oscuro bajo el texto (izquierda) y viñeta inferior para la barra de beneficios. */
-.tp-portada { position: absolute; inset: 0; display: block; z-index: 0; }
-.tp-portada img { width: 100%; height: 100%; object-fit: cover; object-position: right center; display: block; }
-.tp-portada::after { content: ""; position: absolute; inset: 0;
+/* Foto de fondo, fija (no se usa background-attachment: fixed, que falla en iOS). Degradado oscuro bajo el texto
+   de la portada (izquierda) y viñeta inferior. 100lvh evita saltos al ocultarse la barra del navegador móvil. */
+.tp-fondo { position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; display: block; z-index: -1; pointer-events: none; }
+.tp-fondo img { width: 100%; height: 100%; object-fit: cover; object-position: right center; display: block; }
+.tp-fondo::after { content: ""; position: absolute; inset: 0;
   background: linear-gradient(0deg, rgba(10, 18, 26, .65) 0%, rgba(10, 18, 26, 0) 32%), linear-gradient(90deg, rgba(10, 18, 26, .90) 0%, rgba(10, 18, 26, .72) 55%, rgba(10, 18, 26, .20) 100%); }
-@media (max-width: 1023px) { .tp-portada::after { background: linear-gradient(90deg, rgba(10, 18, 26, .92) 0%, rgba(10, 18, 26, .80) 55%, rgba(10, 18, 26, .50) 100%); } }
-@media (max-width: 767px) { .tp-portada::after { background: linear-gradient(180deg, rgba(10, 18, 26, .86) 0%, rgba(10, 18, 26, .72) 55%, rgba(10, 18, 26, .90) 100%); } }
+@media (max-width: 1023px) { .tp-fondo::after { background: linear-gradient(90deg, rgba(10, 18, 26, .92) 0%, rgba(10, 18, 26, .80) 55%, rgba(10, 18, 26, .50) 100%); } }
+@media (max-width: 767px) { .tp-fondo::after { background: linear-gradient(180deg, rgba(10, 18, 26, .86) 0%, rgba(10, 18, 26, .72) 55%, rgba(10, 18, 26, .90) 100%); } }
 .tp-hero .tp-desde { font-size: 1.05rem; color: #fff; margin-bottom: 1.6rem; }
 .tp-desde strong { font: 700 1.85rem/1 var(--tp-display); color: var(--tp-acento); }
 .tp-confianza { list-style: none; margin: 18px 0 0; padding: 14px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 1.5rem; color: #fff; font-size: .875rem; font-weight: 500;
@@ -219,14 +223,8 @@
 .tp-pasos h3 { font-size: 1.3rem; }
 @media (max-width: 799px) { .tp-pasos { grid-template-columns: 1fr; gap: 1.5rem; } }
 
-/* Banda de ubicación en portada */
-.tp-banda { background: var(--tp-calafate); color: var(--tp-escarcha); }
-.tp-banda a:not(.tp-btn) { color: var(--tp-acento); }
-.tp-banda .tp-ancho { display: flex; flex-wrap: wrap; gap: 1.5rem 3rem; justify-content: space-between; align-items: center; }
-.tp-banda h2 { color: var(--tp-blanco); margin-bottom: .3em; }
-
 /* Páginas de contenido */
-.tp-cabecera-pagina { padding: 3.5rem 0 1.5rem; }
+.tp-cabecera-pagina { padding-bottom: 1.5rem; }
 .tp-cabecera-pagina h1 { margin-bottom: .3em; }
 .tp-texto p { font-size: 1.125rem; line-height: 1.7; }
 .tp-dos-col { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 2rem 4rem; align-items: start; }
@@ -240,7 +238,7 @@
 .tp-faq details p { margin: .6rem 0 0; }
 
 /* Reservar */
-.tp-reservar { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 2.5rem; align-items: start; padding-bottom: 4rem; }
+.tp-reservar { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 2.5rem; align-items: start; }
 @media (max-width: 959px) { .tp-reservar { grid-template-columns: 1fr; } }
 .tp-bloque { margin-bottom: 2.4rem; }
 .tp-bloque > h2 { font-size: 1.6rem; }
@@ -275,7 +273,7 @@
 .tp-aviso.tp-aviso-error { border-left-color: var(--tp-error); }
 .tp-aviso.tp-aviso-atencion { border-left-color: var(--tp-acento); }
 .tp-aviso p { margin: 0; }
-.tp-confirmacion { max-width: 720px; padding: 2.5rem 0 4rem; }
+.tp-confirmacion { max-width: 720px; }
 .tp-codigo { display: inline-block; font: 600 1.6rem/1 var(--tp-cuerpo); letter-spacing: .06em; padding: .6rem 1rem; border: 2px dashed var(--tp-estrecho); border-radius: 4px; background: var(--tp-blanco); user-select: all; }
 
 /* Aviso de temporada alta */
@@ -298,14 +296,19 @@
 .tp-pie.tp-pie-con-flotante { padding-bottom: 6rem; }
 @media (max-width: 959px) { .tp .tp-whatsapp.tp-whatsapp-reservar { display: none; } }
 
-/* Pie */
-.tp-pie { background: var(--tp-calafate); color: #d9dfe0; padding: 3rem 0 2rem; margin-top: 0; }
-.tp-pie a { color: var(--tp-escarcha); }
-.tp-pie h2 { font: 600 1rem var(--tp-cuerpo); letter-spacing: 0; color: var(--tp-blanco); margin-bottom: .6rem; }
-.tp-pie .tp-ancho > div { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 2rem; }
-.tp-pie ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
-.tp-pie .tp-legal { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid rgba(238, 242, 240, .2); font-size: .9rem; }
-@media (max-width: 719px) { .tp-pie .tp-ancho > div { grid-template-columns: 1fr; } }
+/* Pie: oscuro translúcido sobre la foto */
+.tp-pie { background: rgba(12, 18, 25, .85); border-top: 1px solid rgba(255, 255, 255, .14); color: #d9dfe0; padding: 2.75rem 0 1.5rem; }
+.tp .tp-pie a:not(.tp-btn) { color: var(--tp-escarcha); text-decoration: none; }
+.tp .tp-pie a:not(.tp-btn):hover { color: var(--tp-acento); text-decoration: underline; }
+.tp .tp-pie a.tp-pie-destacado { color: var(--tp-acento); }
+.tp-pie h2 { font: 600 1rem var(--tp-cuerpo); letter-spacing: 0; color: var(--tp-acento); margin-bottom: .6rem; }
+.tp-pie-columnas { display: grid; grid-template-columns: 1.5fr 1.1fr 1.4fr; gap: 2.5rem; }
+.tp-pie-columnas .tp-marca { margin-bottom: .8rem; }
+.tp .tp-pie-columnas .tp-btn { border-radius: 9999px; }
+.tp-pie ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; align-content: start; }
+.tp-pie ul.tp-pie-enlaces { grid-template-columns: 1fr 1fr; column-gap: 1rem; }
+.tp-pie .tp-legal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; max-width: none; margin: 2rem 0 0; padding-top: 1rem; border-top: 1px solid rgba(238, 242, 240, .2); font-size: .9rem; }
+@media (max-width: 719px) { .tp-pie-columnas { grid-template-columns: 1fr; gap: 1.75rem; } }
 
 .tp-cargando { display: flex; align-items: center; gap: .7rem; color: var(--tp-tenue); padding: 1rem 0; }
 .tp-giro { width: 18px; height: 18px; border: 3px solid var(--tp-niebla); border-top-color: var(--tp-estrecho); border-radius: 50%; animation: tp-gira .8s linear infinite; }

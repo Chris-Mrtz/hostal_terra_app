@@ -13,7 +13,7 @@ export function IconoSitio({ svg }) {
 export function Resenas({ resenas, titulo }) {
   if (!resenas.length) return null;
   return (
-    <section className="tp-seccion tp-ancho" style={{ paddingTop: 0 }} aria-labelledby="t-resenas">
+    <section className="tp-ancho tp-panel" aria-labelledby="t-resenas">
       <h2 id="t-resenas">{titulo}</h2>
       <ul className="tp-resenas">
         {resenas.map((r) => (
@@ -29,18 +29,6 @@ export function Resenas({ resenas, titulo }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-// Horizonte de Última Esperanza: relieve en tres capas, con las torres de la cordillera al fondo. Decorativo (aria-hidden).
-// Se usa cuando la portada no tiene foto.
-export function PaisajeHorizonte() {
-  return (
-    <svg className="tp-paisaje" viewBox="0 0 1440 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <path d="M0 160 L130 132 L250 150 L380 112 L500 146 L620 124 L740 150 L830 70 L850 104 L890 22 L915 84 L950 40 L985 104 L1010 96 L1100 136 L1220 116 L1340 148 L1440 126 L1440 300 L0 300 Z" fill="#1b2a38" />
-      <path d="M0 200 L150 168 L260 190 L400 150 L520 186 L650 160 L780 198 L930 154 L1070 190 L1210 166 L1330 196 L1440 172 L1440 300 L0 300 Z" fill="#243747" />
-      <path d="M0 248 L180 232 L360 246 L560 228 L760 246 L980 230 L1200 246 L1440 234 L1440 300 L0 300 Z" fill="#2f6f78" opacity=".55" />
-    </svg>
   );
 }
 

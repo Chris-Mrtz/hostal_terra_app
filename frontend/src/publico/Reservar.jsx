@@ -190,7 +190,7 @@ export default function Reservar() {
 
   if (creada) {
     return (
-      <div className="tp-ancho">
+      <div className="tp-ancho tp-panel">
         <div className="tp-confirmacion">
           <h1 ref={tituloConfirmacion} tabIndex={-1} style={{ outline: "none" }}>Recibimos su solicitud</h1>
           <p>Su código de reserva es <span className="tp-codigo">{creada.codigo_reserva}</span></p>
@@ -218,7 +218,7 @@ export default function Reservar() {
   }
 
   return (
-    <div className="tp-ancho">
+    <div className="tp-ancho tp-panel">
       <div className="tp-cabecera-pagina">
         <h1>Reservar</h1>
         <p className="tp-tenue">Elija sus fechas y vea al instante qué habitaciones están libres. El hostal confirma cada solicitud.</p>

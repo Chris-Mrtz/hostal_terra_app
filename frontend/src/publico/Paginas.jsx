@@ -5,12 +5,12 @@ import { useTitulo } from "./usoPublico.js";
 
 function Pagina({ titulo, bajada, children }) {
   return (
-    <div className="tp-ancho">
+    <div className="tp-ancho tp-panel">
       <div className="tp-cabecera-pagina">
         <h1>{titulo}</h1>
         {bajada && <p className="tp-tenue">{bajada}</p>}
       </div>
-      <div style={{ paddingBottom: "4rem" }}>{children}</div>
+      <div>{children}</div>
     </div>
   );
 }

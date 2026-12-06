@@ -23,8 +23,7 @@ export const HOSTAL = {
   // TODO: coordenadas reales del hostal (en Google Maps: clic derecho sobre el lugar). Mientras sea null no se
   // muestra el mapa incrustado, para no marcar un punto equivocado. Ej.: { lat: -51.7300, lng: -72.5000 }
   mapa: null,
-  // Foto grande de la portada (horizontal, mínimo 1600 px de ancho). Vacía = se usa la foto principal de una
-  // habitación y, si ninguna tiene fotos, la ilustración de relieve.
+  // Foto de fondo de todo el sitio (horizontal, idealmente 1600 px de ancho o más). Vacía = fondo liso oscuro.
   // El archivo va en frontend/public/fotos/.
   fotoPortada: `${BASE}fotos/portada.webp`,
 };
