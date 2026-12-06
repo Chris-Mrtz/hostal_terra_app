@@ -29,8 +29,8 @@ export const HOSTAL = {
 };
 
 export const PORTADA = {
-  titulo: "Habitaciones con baño privado en Puerto Natales",
-  bajada: "Su base en Puerto Natales para explorar las Torres del Paine. Reserve directo con nosotros, sin comisión de intermediarios.",
+  titulo: "Disfrute la Patagonia como si estuviera en casa",
+  bajada: "Puerto Natales le espera para descubrir sus mágicos rincones, con un descanso reconfortante y placentero. ¿Ya programó su viaje? Revise la disponibilidad y descubra nuestras habitaciones.",
 };
 
 // Franja bajo el buscador de la portada. "id" elige el icono (ver Inicio.jsx).
