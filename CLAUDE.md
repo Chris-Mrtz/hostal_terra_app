@@ -227,6 +227,9 @@ Diseño del panel: el menú lateral agrupado está en `admin/MenuLateral.jsx` (i
 con la clase `acciones` (44 px); confirmaciones con `ConfirmarModal`, diálogos con `Dialogo` y resultados con
 `AvisoFlotante` (en `crud.jsx`). Los iconos se importan uno a uno (`bootstrap-icons/icons/x.svg?raw`).
 
+El sitio está solo en español (la traducción queda a cargo del navegador). Los datos estructurados (`Hostel`) los genera
+`PublicoLayout.jsx` desde `contenido.js`. El sitio y el panel no deben importar el mismo icono (el build se corta).
+
 El portal del huésped (`publico/portal/Portal.jsx`, ruta `/portal/<token>`, plantilla `portal.html`; `main.jsx` lo monta
 si la página trae `datos-portal`) es el check-in digital: datos, documento, consentimiento, firma y revisión.
 No usa sesión: el token firmado identifica la reserva y la API comprueba su vigencia. Las pestañas Servicios y Mis pedidos

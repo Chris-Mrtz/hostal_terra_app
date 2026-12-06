@@ -8,6 +8,9 @@ const BASE = import.meta.env.BASE_URL;
 
 export const HOSTAL = {
   nombre: "Hostal Terra",
+  calle: "Blanco Encalada 974", // calle, localidad y región: datos estructurados para los buscadores
+  localidad: "Puerto Natales",
+  region: "Magallanes y de la Antártica Chilena",
   ciudad: "Puerto Natales, Región de Magallanes y de la Antártica Chilena",
   direccion: "Blanco Encalada 974, Puerto Natales", // activa el botón "Cómo llegar"
   telefono: "", // EDITAR. Ej.: "+56 61 222 3344"

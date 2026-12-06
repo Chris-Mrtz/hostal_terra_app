@@ -14,6 +14,28 @@ const ENLACES = [
   { a: "/contacto", texto: "Contacto" },
 ];
 
+// Datos del alojamiento para los buscadores (schema.org), tomados de contenido.js. Los campos vacíos se omiten y
+// no se publican calificaciones ni reseñas.
+function datosEstructurados() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Hostel",
+    name: HOSTAL.nombre,
+    url: `${window.location.origin}/`,
+    address: {
+      "@type": "PostalAddress", streetAddress: HOSTAL.calle || undefined, addressLocality: HOSTAL.localidad,
+      addressRegion: HOSTAL.region, addressCountry: "CL",
+    },
+    email: HOSTAL.email || undefined,
+    telephone: HOSTAL.telefono || undefined,
+    image: HOSTAL.fotoPortada ? new URL(HOSTAL.fotoPortada, window.location.origin).href : undefined,
+    checkinTime: HOSTAL.horaCheckin || undefined,
+    checkoutTime: HOSTAL.horaCheckout || undefined,
+    geo: HOSTAL.mapa ? { "@type": "GeoCoordinates", latitude: HOSTAL.mapa.lat, longitude: HOSTAL.mapa.lng } : undefined,
+    sameAs: HOSTAL.instagram ? [HOSTAL.instagram] : undefined,
+  };
+}
+
 // Marco del sitio público: cabecera, contenido (Outlet) y pie.
 export default function PublicoLayout() {
   const { pathname } = useLocation();
@@ -21,6 +43,14 @@ export default function PublicoLayout() {
   const principal = useRef(null);
   const primera = useRef(true);
   const temporadaAlta = TEMPORADA_ALTA.meses.includes(Number(hoyISO().slice(5, 7)));
+
+  useEffect(() => {
+    const etiqueta = document.createElement("script");
+    etiqueta.type = "application/ld+json";
+    etiqueta.textContent = JSON.stringify(datosEstructurados()); // JSON.stringify descarta los valores undefined
+    document.head.appendChild(etiqueta);
+    return () => etiqueta.remove();
+  }, []);
 
   // Al cambiar de página: vuelve arriba y mueve el foco al contenido (teclado y lectores de pantalla).
   useEffect(() => {
