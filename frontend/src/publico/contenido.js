@@ -25,13 +25,13 @@ export const HOSTAL = {
   mapa: null,
   // Foto grande de la portada (horizontal, mínimo 1600 px de ancho). Vacía = se usa la foto principal de una
   // habitación y, si ninguna tiene fotos, la ilustración de relieve.
-  // Ej.: `${BASE}fotos/portada.jpg`  (el archivo va en frontend/public/fotos/portada.jpg)
-  fotoPortada: "",
+  // El archivo va en frontend/public/fotos/.
+  fotoPortada: `${BASE}fotos/portada.webp`,
 };
 
 export const PORTADA = {
   titulo: "Habitaciones con baño privado en Puerto Natales",
-  bajada: "Su base en Puerto Natales para visitar Torres del Paine. Reserve directo con el hostal y vea en el momento qué habitaciones están libres.",
+  bajada: "Su base en Puerto Natales para explorar las Torres del Paine. Reserve directo con nosotros, sin comisión de intermediarios.",
 };
 
 // Franja bajo el buscador de la portada. "id" elige el icono (ver Inicio.jsx).
@@ -61,13 +61,17 @@ export const TEMPORADA_ALTA = {
 };
 
 // Fotos del hostal en general (fachada, living, desayunador, entorno...). Se muestran en la portada.
-// Copie los archivos a frontend/public/fotos/ y descomente/agregue líneas. "alt" describe la imagen
+// Copie los archivos a frontend/public/fotos/ y agregue líneas. "alt" describe la imagen
 // para quien no puede verla: es obligatorio. "ancho" y "alto" (opcionales, en píxeles) evitan saltos de diseño.
+// La primera foto se muestra grande; con 6 fotos el mosaico de escritorio queda sin huecos.
 // Las fotos de cada HABITACIÓN se suben desde el panel (Habitaciones > Fotos).
 export const FOTOS_HOSTAL = [
-  // { src: `${BASE}fotos/fachada.jpg`, alt: "Fachada del hostal con la cordillera al fondo", ancho: 1600, alto: 1200 },
-  // { src: `${BASE}fotos/living.jpg`, alt: "Sala de estar con sillones y ventanal" },
-  // { src: `${BASE}fotos/desayuno.jpg`, alt: "Mesa del desayuno" },
+  { src: `${BASE}fotos/fachada.jpg`, alt: "Fachada del hostal, revestida en madera, con portón de entrada", ancho: 1024, alto: 768 },
+  { src: `${BASE}fotos/recepcion.jpg`, alt: "Mesón de recepción junto a la escalera de madera", ancho: 1024, alto: 683 },
+  { src: `${BASE}fotos/comedor.jpg`, alt: "Comedor con mesas de madera, sillón y escalera", ancho: 1024, alto: 768 },
+  { src: `${BASE}fotos/desayunador.jpg`, alt: "Comedor con mesas y mesón de servicio", ancho: 1024, alto: 683 },
+  { src: `${BASE}fotos/sala.jpg`, alt: "Sala con mesa junto a la ventana y puerta de madera", ancho: 1024, alto: 768 },
+  { src: `${BASE}fotos/juegos.jpg`, alt: "Estante con juegos de mesa junto a un pasillo", ancho: 1024, alto: 683 },
 ];
 
 export const DESCRIPCION_TIPO = {

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { hoyISO } from "../fechas.js";
 import { IconoSitio } from "./componentes.jsx";
+import { Isotipo } from "./iconos.jsx";
 import { HOSTAL, TEMPORADA_ALTA, urlWhatsApp } from "./contenido.js";
 import whatsapp from "bootstrap-icons/icons/whatsapp.svg?raw";
 
@@ -65,13 +66,13 @@ export default function PublicoLayout() {
       <a className="tp-saltar" href="#contenido">Saltar al contenido</a>
       <header className="tp-cab tp-oscuro">
         <div className="tp-ancho">
-          <Link to="/" className="tp-marca">{HOSTAL.nombre}</Link>
+          <Link to="/" className="tp-marca"><Isotipo />{HOSTAL.nombre}</Link>
           <button type="button" className="tp-menu-btn" aria-expanded={menu} aria-controls="tp-nav" onClick={() => setMenu((m) => !m)}>
             {menu ? "Cerrar" : "Menú"}
           </button>
           <nav id="tp-nav" className={`tp-nav ${menu ? "abierto" : ""}`} aria-label="Principal">
             {ENLACES.map((e) => <NavLink key={e.a} to={e.a} end={e.fin}>{e.texto}</NavLink>)}
-            <Link to="/reservar" className="tp-btn tp-btn-pampa">Reservar</Link>
+            <Link to="/reservar" className="tp-btn tp-btn-acento">Reservar</Link>
           </nav>
         </div>
       </header>

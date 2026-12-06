@@ -1,16 +1,13 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { clp } from "../fechas.js";
-import { PaisajeHorizonte, FormBusqueda, GaleriaHostal, IconoSitio, MarcoFoto, Resenas } from "./componentes.jsx";
+import { PaisajeHorizonte, FormBusqueda, GaleriaHostal, MarcoFoto, Resenas } from "./componentes.jsx";
+import { CalendarioCheck, Gota, Porcentaje, SelloCheck } from "./iconos.jsx";
 import { ListaTipos } from "./Habitaciones.jsx";
 import { COMO_RESERVAR, CONFIANZA, ESPACIOS_FOTO, ESPACIOS_FOTO_HOSTAL, FOTOS_HOSTAL, HOSTAL, PORTADA, RESENAS } from "./contenido.js";
 import { conAncho, useCatalogo, useTitulo } from "./usoPublico.js";
-import bano from "bootstrap-icons/icons/droplet.svg?raw";
-import directa from "bootstrap-icons/icons/calendar2-check.svg?raw";
-import comision from "bootstrap-icons/icons/percent.svg?raw";
-import confirmacion from "bootstrap-icons/icons/patch-check.svg?raw";
 
-const ICONOS = { bano, directa, comision, confirmacion };
+const ICONOS = { bano: Gota, directa: CalendarioCheck, comision: Porcentaje, confirmacion: SelloCheck };
 
 // Foto de portada: la configurada en contenido.js o, si no hay, la principal de una habitación (la versión de
 // 960 px en pantallas angostas y la original en las anchas). Es decorativa: el título ya dice lo que importa.
@@ -22,7 +19,7 @@ function FotoPortada({ habitaciones }) {
   return (
     <picture className="tp-portada">
       {!HOSTAL.fotoPortada && <source media="(max-width: 960px)" srcSet={conAncho(url, 960)} />}
-      <img src={url} alt="" width="1600" height="1200" decoding="async" onError={() => setFallida(url)} />
+      <img src={url} alt="" width="1500" height="1000" fetchpriority="high" decoding="async" onError={() => setFallida(url)} />
     </picture>
   );
 }
@@ -50,12 +47,17 @@ export default function Inicio() {
       <section className="tp-hero tp-oscuro" aria-labelledby="t-hero">
         <FotoPortada habitaciones={catalogo.habitaciones} />
         <div className="tp-ancho">
-          <h1 id="t-hero">{PORTADA.titulo}</h1>
-          <p className="tp-bajada">{PORTADA.bajada}</p>
-          {precioMinimo !== null && <p className="tp-desde">Desde <strong>{clp(precioMinimo)}</strong> por noche</p>}
+          <div className="tp-hero-texto">
+            <h1 id="t-hero">{PORTADA.titulo}</h1>
+            <p className="tp-bajada">{PORTADA.bajada}</p>
+            {precioMinimo !== null && <p className="tp-desde">Desde <strong>{clp(precioMinimo)}</strong> CLP / noche</p>}
+          </div>
           <FormBusqueda idp="h" {...b} maxHuespedes={maxHuespedes} onCambio={setB} onBuscar={buscar} />
           <ul className="tp-confianza">
-            {CONFIANZA.map((c) => <li key={c.id}><IconoSitio svg={ICONOS[c.id]} />{c.texto}</li>)}
+            {CONFIANZA.map((c) => {
+              const Icono = ICONOS[c.id];
+              return <li key={c.id}><Icono />{c.texto}</li>;
+            })}
           </ul>
         </div>
       </section>
@@ -102,7 +104,7 @@ export default function Inicio() {
           </div>
           <div style={{ display: "flex", gap: ".8rem", flexWrap: "wrap" }}>
             <Link to="/ubicacion" className="tp-btn tp-btn-sec" style={{ color: "var(--tp-escarcha)", borderColor: "var(--tp-escarcha)" }}>Ver ubicación</Link>
-            <Link to="/reservar" className="tp-btn tp-btn-pampa">Reservar</Link>
+            <Link to="/reservar" className="tp-btn tp-btn-acento">Reservar</Link>
           </div>
         </div>
       </section>
