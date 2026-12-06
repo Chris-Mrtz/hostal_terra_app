@@ -56,13 +56,13 @@ export default function Habitaciones() {
   useTitulo("Habitaciones");
   const catalogo = useCatalogo();
   return (
-    <div className="tp-ancho">
+    <div className="tp-ancho tp-panel">
       <div className="tp-cabecera-pagina">
         <h1>Habitaciones</h1>
         <p className="tp-tenue">Todas con baño privado. Precios en pesos chilenos, por noche.</p>
       </div>
       <ListaTipos catalogo={catalogo} nivel="h2" />
-      <p style={{ margin: "2rem 0 4rem" }}>
+      <p style={{ margin: "2rem 0 0" }}>
         <Link to="/reservar" className="tp-btn">Consultar disponibilidad</Link>
       </p>
     </div>

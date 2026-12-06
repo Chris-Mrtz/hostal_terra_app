@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { hoyISO } from "../fechas.js";
 import { IconoSitio } from "./componentes.jsx";
-import { HOSTAL, TEMPORADA_ALTA, urlWhatsApp } from "./contenido.js";
+import { Isotipo } from "./iconos.jsx";
+import { HOSTAL, TEMPORADA_ALTA, urlComoLlegar, urlWhatsApp } from "./contenido.js";
 import whatsapp from "bootstrap-icons/icons/whatsapp.svg?raw";
 
 const ENLACES = [
@@ -62,16 +63,22 @@ export default function PublicoLayout() {
 
   return (
     <>
+      {/* Foto fija detrás de todo el sitio. Es decorativa: el contenido va encima, en paneles. */}
+      {HOSTAL.fotoPortada && (
+        <picture className="tp-fondo">
+          <img src={HOSTAL.fotoPortada} alt="" width="1500" height="1000" fetchpriority="high" decoding="async" />
+        </picture>
+      )}
       <a className="tp-saltar" href="#contenido">Saltar al contenido</a>
       <header className="tp-cab tp-oscuro">
         <div className="tp-ancho">
-          <Link to="/" className="tp-marca">{HOSTAL.nombre}</Link>
+          <Link to="/" className="tp-marca"><Isotipo />{HOSTAL.nombre}</Link>
           <button type="button" className="tp-menu-btn" aria-expanded={menu} aria-controls="tp-nav" onClick={() => setMenu((m) => !m)}>
             {menu ? "Cerrar" : "Menú"}
           </button>
           <nav id="tp-nav" className={`tp-nav ${menu ? "abierto" : ""}`} aria-label="Principal">
             {ENLACES.map((e) => <NavLink key={e.a} to={e.a} end={e.fin}>{e.texto}</NavLink>)}
-            <Link to="/reservar" className="tp-btn tp-btn-pampa">Reservar</Link>
+            <Link to="/reservar" className="tp-btn tp-btn-acento">Reservar</Link>
           </nav>
         </div>
       </header>
@@ -83,30 +90,37 @@ export default function PublicoLayout() {
 
       <footer className={`tp-pie tp-oscuro ${HOSTAL.whatsapp ? "tp-pie-con-flotante" : ""}`}>
         <div className="tp-ancho">
-          <div>
+          <div className="tp-pie-columnas">
             <section>
-              <h2>{HOSTAL.nombre}</h2>
-              <p>Habitaciones con baño privado en {HOSTAL.ciudad}.</p>
+              <Link to="/" className="tp-marca"><Isotipo />{HOSTAL.nombre}</Link>
+              <p>Habitaciones con baño privado en {HOSTAL.localidad}, su base para explorar las Torres del Paine.</p>
+              <Link to="/reservar" className="tp-btn tp-btn-acento">Reservar</Link>
             </section>
             <nav aria-label="Secundaria">
               <h2>El sitio</h2>
-              <ul>
+              <ul className="tp-pie-enlaces">
                 {ENLACES.slice(1).map((e) => <li key={e.a}><Link to={e.a}>{e.texto}</Link></li>)}
-                <li><Link to="/reservar">Reservar</Link></li>
               </ul>
             </nav>
             <section>
-              <h2>Contacto</h2>
+              <h2>Visítenos</h2>
               <ul>
                 {HOSTAL.direccion && <li>{HOSTAL.direccion}</li>}
                 {HOSTAL.telefono && <li><a href={`tel:${HOSTAL.telefono.replace(/[^+\d]/g, "")}`}>{HOSTAL.telefono}</a></li>}
                 {HOSTAL.email && <li><a href={`mailto:${HOSTAL.email}`}>{HOSTAL.email}</a></li>}
-                {!HOSTAL.direccion && !HOSTAL.telefono && !HOSTAL.email && <li><Link to="/contacto">Cómo contactarnos</Link></li>}
+                {HOSTAL.horarioRecepcion && <li>Recepción: {HOSTAL.horarioRecepcion}</li>}
+                {HOSTAL.horaCheckin && <li>Check-in desde las {HOSTAL.horaCheckin}</li>}
+                {HOSTAL.horaCheckout && <li>Check-out hasta las {HOSTAL.horaCheckout}</li>}
+                {HOSTAL.instagram && <li><a href={HOSTAL.instagram} target="_blank" rel="noopener noreferrer">Instagram</a></li>}
+                {HOSTAL.direccion && (
+                  <li><a className="tp-pie-destacado" href={urlComoLlegar(HOSTAL.direccion)} target="_blank" rel="noopener noreferrer">Cómo llegar →<span className="tp-solo-lector"> (se abre en otra pestaña)</span></a></li>
+                )}
               </ul>
             </section>
           </div>
           <p className="tp-legal">
-            © {new Date().getFullYear()} {HOSTAL.nombre}. {/* El panel es una página aparte (otra plantilla de Django): enlace normal, no del router. */}
+            <span>© {new Date().getFullYear()} {HOSTAL.nombre}</span>
+            {/* El panel es una página aparte (otra plantilla de Django): enlace normal, no del router. */}
             <a href="/app/">Acceso del personal</a>
           </p>
         </div>
