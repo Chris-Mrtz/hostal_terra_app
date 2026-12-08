@@ -4,6 +4,7 @@ import { api, ErrorApi } from "../api.js";
 import { clp, diaSemana, hoyISO, larga } from "../fechas.js";
 import { Aviso, Campo, Cargando, FormBusqueda, MarcoFoto, VisorFotos, atributosCampo } from "./componentes.jsx";
 import { errorRut, formatearRut } from "../rut.js";
+import ConsentimientoModal from "../ConsentimientoModal.jsx";
 import { ESPACIOS_FOTO, HOSTAL } from "./contenido.js";
 import { conAncho, useCatalogo, useDisponibilidad, usePaises, useTitulo } from "./usoPublico.js";
 
@@ -63,6 +64,7 @@ export default function Reservar() {
   const [enviando, setEnviando] = useState(false);
   const [creada, setCreada] = useState(null);
   const [visor, setVisor] = useState(null); // { fotos, titulo } de la habitación cuyas fotos se están viendo
+  const [mostrarConsentimiento, setMostrarConsentimiento] = useState(false);
   const tituloConfirmacion = useRef(null);
   const tituloDatos = useRef(null);
   const tipoElegidoAMano = useRef(false); // si la persona ya escogió el tipo de documento, no se lo cambiamos al elegir país
@@ -348,6 +350,12 @@ export default function Reservar() {
                       Acepto que {HOSTAL.nombre} use mis datos para gestionar mi estadía, según las Leyes N° 19.628 y N° 21.719.
                     </label>
                   </div>
+                  <p className="tp-consentimiento-ayuda">
+                    Revise qué datos usamos y cómo los protegemos:{" "}
+                    <button type="button" className="tp-enlace-btn" onClick={() => setMostrarConsentimiento(true)}>
+                      leer el consentimiento informado
+                    </button>
+                  </p>
                   {errores.consentimiento && <span className="tp-error-campo" id="r-consentimiento-error">{errores.consentimiento[0]}</span>}
                 </div>
 
@@ -378,6 +386,7 @@ export default function Reservar() {
         </aside>
       </div>
       {visor && <VisorFotos fotos={visor.fotos} titulo={visor.titulo} onCerrar={() => setVisor(null)} />}
+      {mostrarConsentimiento && <ConsentimientoModal onCerrar={() => setMostrarConsentimiento(false)} />}
     </div>
   );
 }
