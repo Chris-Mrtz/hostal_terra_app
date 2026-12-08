@@ -292,7 +292,7 @@ export default function Portal({ datos = {} }) {
   }
 
   return (
-    <main className="container py-4" style={{ maxWidth: 640 }}>
+    <main className="container py-4 portal" style={{ maxWidth: 640 }}>
       <div className="d-flex justify-content-end mb-3">
         <label className="d-flex align-items-center gap-2 small">
           <span>{t("idioma")}</span>

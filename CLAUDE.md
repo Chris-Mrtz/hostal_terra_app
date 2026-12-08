@@ -208,7 +208,7 @@ barras de Bootstrap y tablas.
 
 App React 18 + Vite + Bootstrap + React Router, compilada a `static/app/` con nombres fijos. `App.jsx` solo
 reparte rutas: `/app/*` es el panel (`admin/AdminApp.jsx`, carga diferida; la sección activa sale de la URL) y el
-resto es el sitio público (`publico/`: Inicio, Habitaciones, Reservar, Nosotros, Historia, Ubicación, Contacto).
+resto es el sitio público (`publico/`: Inicio, Habitaciones, Reservar, Nosotros, Historia, Ubicación, Contacto, Privacidad).
 Django decide la plantilla (`spa.html` con sesión en `/app/`, `publico.html` sin sesión en el resto) y el servidor
 es quien protege: ocultar rutas en React no es seguridad. Textos y contacto del sitio: `publico/contenido.js`.
 Estilos del sitio bajo `.tp` (`publico/publico.css`) para no afectar al panel. Pantallas del panel: calendario, disponibilidad, formulario de reserva,

@@ -78,8 +78,8 @@ reservas del día en una planilla impresa y registra las operaciones al volver e
 lista diaria es ⬜: hoy habría que imprimir o copiar el calendario a mano.
 
 **Incidente con datos personales:** contener (cambiar claves y desactivar cuentas), revisar la bitácora,
-documentar el alcance y avisar a la Agencia de Protección de Datos Personales y a los afectados según
-la Ley N° 21.719.
+documentar el alcance y avisar a los afectados. Desde el 15 de octubre de 2027, con la Ley N° 21.719
+vigente, avisar además a la Agencia de Protección de Datos Personales.
 
 ## 6. Publicación de cambios y vuelta atrás
 

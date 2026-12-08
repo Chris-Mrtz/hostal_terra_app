@@ -348,6 +348,8 @@ export default function Reservar() {
                       Acepto que {HOSTAL.nombre} use mis datos para gestionar mi estadía, según las Leyes N° 19.628 y N° 21.719.
                     </label>
                   </div>
+                  {/* En otra pestaña para no perder lo escrito en el formulario. */}
+                  <p className="tp-tenue"><a href="/privacidad" target="_blank" rel="noopener">Leer la política de privacidad (se abre en otra pestaña)</a></p>
                   {errores.consentimiento && <span className="tp-error-campo" id="r-consentimiento-error">{errores.consentimiento[0]}</span>}
                 </div>
 

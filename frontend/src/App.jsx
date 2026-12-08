@@ -4,7 +4,7 @@ import PublicoLayout from "./publico/PublicoLayout.jsx";
 import Inicio from "./publico/Inicio.jsx";
 import Habitaciones from "./publico/Habitaciones.jsx";
 import Reservar from "./publico/Reservar.jsx";
-import { Contacto, Historia, NoEncontrada, Nosotros, Ubicacion } from "./publico/Paginas.jsx";
+import { Contacto, Historia, NoEncontrada, Nosotros, Privacidad, Ubicacion } from "./publico/Paginas.jsx";
 import { Cargando } from "./publico/componentes.jsx";
 
 // El panel del personal es un paquete aparte (carga diferida): quien visita el sitio público nunca lo descarga.
@@ -42,6 +42,7 @@ export default function App({ sesion }) {
         <Route path="historia" element={<Historia />} />
         <Route path="ubicacion" element={<Ubicacion />} />
         <Route path="contacto" element={<Contacto />} />
+        <Route path="privacidad" element={<Privacidad />} />
         <Route path="*" element={<NoEncontrada />} />
       </Route>
     </Routes>

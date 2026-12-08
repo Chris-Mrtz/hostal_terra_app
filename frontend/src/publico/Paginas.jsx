@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { COMO_LLEGAR, HISTORIA, HOSTAL, NOSOTROS, PREGUNTAS, urlComoLlegar, urlWhatsApp } from "./contenido.js";
+import { COMO_LLEGAR, HISTORIA, HOSTAL, NOSOTROS, PREGUNTAS, PRIVACIDAD, urlComoLlegar, urlWhatsApp } from "./contenido.js";
 import { useTitulo } from "./usoPublico.js";
 
 function Pagina({ titulo, bajada, children }) {
@@ -32,6 +32,23 @@ export function Historia() {
   return (
     <Pagina titulo="Nuestra historia">
       <div className="tp-texto">{HISTORIA.map((t) => <p key={t}>{t}</p>)}</div>
+    </Pagina>
+  );
+}
+
+export function Privacidad() {
+  useTitulo("Política de privacidad");
+  return (
+    <Pagina titulo="Política de privacidad" bajada={`Cómo ${HOSTAL.nombre} trata sus datos personales.`}>
+      <div className="tp-texto">
+        {PRIVACIDAD.map((s) => (
+          <section key={s.titulo}>
+            <h2>{s.titulo}</h2>
+            <p>{s.texto}</p>
+          </section>
+        ))}
+        <p>Para ejercer sus derechos escriba a <a href={`mailto:${HOSTAL.email}`}>{HOSTAL.email}</a> o consulte en recepción.</p>
+      </div>
     </Pagina>
   );
 }

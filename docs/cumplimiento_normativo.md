@@ -19,7 +19,7 @@ ley nueva.
 | Requisito | Cómo se cumple | Evidencia | Estado |
 |---|---|---|---|
 | Consentimiento expreso y demostrable | Casilla obligatoria en la reserva web y en el check-in; se guarda la fecha, y la versión del texto en el check-in digital | `Huesped.registrar_consentimiento`, `api_publico.py`, `CheckinDigital.version_consentimiento` | ✅ |
-| Información al titular | El portal explica finalidad, plazo y derechos. La reserva web solo muestra una frase y el sitio no tiene política de privacidad | `services_checkin.texto_consentimiento`, `Reservar.jsx` | 🟡 |
+| Información al titular | El portal explica finalidad, plazo y derechos; el sitio tiene política de privacidad enlazada desde el pie y la reserva | `services_checkin.texto_consentimiento`, ruta `/privacidad` | ✅ texto base, ver fila siguiente |
 | Texto revisado por un abogado y contacto de privacidad | El texto es una base sin revisión legal; `CONTACTO_PRIVACIDAD` hay que definirlo en producción | Comentario en `texto_consentimiento` | ❌ |
 | Finalidad y minimización | Solo se piden datos necesarios para el alojamiento | `models/huespedes.py` | ✅ |
 | Seguridad del dato sensible | Documento cifrado (AES-256-GCM) con índice ciego; archivos cifrados | `seguridad.py`, `test_seguridad.py` | ✅ |
@@ -59,8 +59,8 @@ Revisión automática de 7 páginas del sitio, inicio de sesión, portal del hu�
 | Criterio | Resultado | Estado |
 |---|---|---|
 | 1.1.1 Texto alternativo | Ninguna imagen sin `alt` | ✅ |
-| 1.3.1 Información y relaciones | Campos con etiqueta, regiones `main`; Calendario y Reportes sin título principal | 🟡 |
-| 1.4.3 Contraste | Sin fallos en sitio (texto sobre fondo liso), login y panel. Portal: pestañas azules 4,27:1 y textos grises 4,45:1 (mínimo 4,5) | 🟡 |
+| 1.3.1 Información y relaciones | Campos con etiqueta, regiones `main` y título principal (corregido en Calendario y Reportes) | ✅ |
+| 1.4.3 Contraste | Sin fallos en sitio (texto sobre fondo liso), login y panel. Portal corregido (antes 4,27:1 y 4,45:1) | ✅ |
 | 1.4.10 Reflujo a 320 px | Sin desplazamiento horizontal de página en las pantallas medidas | ✅ |
 | 2.4.1 Saltar bloques | El sitio tiene enlace «Saltar al contenido»; panel y portal solo usan regiones | 🟡 |
 | 2.4.2 y 3.1.1 Título e idioma | Todas las páginas con título e idioma `es` | ✅ |
@@ -85,11 +85,9 @@ El hostal debe emitir sus documentos tributarios por su medio actual hasta integ
 | Prioridad | Acción | Plazo propuesto |
 |---|---|---|
 | Alta | Activar las tareas diarias (conservación) | Diciembre 2026 |
-| Alta | Página de política de privacidad y enlace desde la reserva web | Antes de abrir reservas reales |
 | Alta | Revisión legal del texto de consentimiento y definir el contacto | Antes de abrir reservas reales |
 | Alta | Procedimiento de solicitudes: recibir, verificar identidad, registrar y responder dentro de 30 días corridos | Enero 2027 |
 | Alta | Fijar versiones de Python, activar Dependabot y `pip-audit` | Enero 2027 |
-| Media | Corregir contraste del portal y agregar títulos en Calendario y Reportes | Antes de la presentación, si se aprueba |
 | Media | Exportar los datos de un huésped (acceso y portabilidad) | Antes del 15 de octubre de 2027 |
 | Media | Marca de bloqueo u oposición y anonimizar datos de facturación cuando la ley lo permita | Antes del 15 de octubre de 2027 |
 | Media | Content-Security-Policy y segundo factor para la administradora | Abril a septiembre 2027 |
