@@ -7,7 +7,7 @@ Booking.com.
 
 Proyecto de Título — INACAP Punta Arenas.
 
-- **Producción:** <https://hostal-terra-app.onrender.com/login/> (plan gratuito: la primera carga puede tardar ~1 min).
+- **Producción:** <https://hostal-terra-app.onrender.com/login/>.
 - **Diseño de la solución:** [`diseño_de_la_solucion.md`](diseño_de_la_solucion.md) (arquitectura 4+1, interfaces, modelo de datos y seguridad).
 - **Plan y resultados de pruebas:** [`docs/plan_y_resultados_pruebas.md`](docs/plan_y_resultados_pruebas.md).
 
