@@ -4,7 +4,9 @@ API REST (Django REST Framework) que consume React. Todas las vistas son CBV.
 - Personal (ADMIN y RECEPCIONISTA): sesión de Django + token CSRF.
 - Solo ADMIN: usuarios, auditoría, catálogo, habitaciones y borrado físico.
 - Público: portal del huésped (enlace firmado) y webhook de Booking.com (firma HMAC).
+- Automatización: tareas diarias (token secreto TAREAS_TOKEN).
 """
+import hmac
 import json
 import logging
 from datetime import date, timedelta
@@ -12,6 +14,7 @@ from datetime import date, timedelta
 import django_filters
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ImproperlyConfigured
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -29,7 +32,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework.views import exception_handler as manejador_drf
 
-from . import reportes, seguridad, services, services_cobros
+from . import reportes, seguridad, services, services_checkin, services_cobros
 from .models import (
     BitacoraAuditoria,
     CheckinDigital,
@@ -835,6 +838,45 @@ class PortalSolicitudesView(PortalBaseView):
         )
         consumo.save()
         return Response(SolicitudPortalLecturaSerializer(consumo).data, status=status.HTTP_201_CREATED)
+
+
+# ---------------------------------------------------------------------------
+# Tareas diarias (RF-22 y envío de enlaces de check-in)
+# ---------------------------------------------------------------------------
+class TareasDiariasView(APIView):
+    """
+    La llama una vez al día la automatización (.github/workflows/tareas-diarias.yml) con la cabecera
+    "Authorization: Bearer <TAREAS_TOKEN>". Sin "?aplicar=1" solo simula: no modifica ni envía nada.
+    Responde 500 si algo falló, para que la automatización avise.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "tareas"
+
+    def post(self, request):
+        if not settings.TAREAS_TOKEN:
+            return Response({"detalle": "Tareas no configuradas."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        recibido = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        if not hmac.compare_digest(recibido.encode(), settings.TAREAS_TOKEN.encode()):
+            logger.warning("Tareas diarias con token inválido desde %s", seguridad.ip_cliente(request))
+            return Response({"detalle": "Token inválido."}, status=status.HTTP_401_UNAUTHORIZED)
+
+        aplicar = request.query_params.get("aplicar") == "1"
+        anonimizacion = services.anonimizar_vencidos(simular=not aplicar)
+        enlaces, fallo = None, anonimizacion["con_error"] > 0
+        if aplicar:
+            try:
+                enlaces = services_checkin.enviar_enlaces_pendientes()
+                fallo = fallo or enlaces["con_error"] > 0
+            except ImproperlyConfigured as exc:
+                enlaces, fallo = {"detalle": str(exc)}, True
+        logger.info("Tareas diarias (aplicar=%s): anonimización %s, enlaces %s", aplicar, anonimizacion, enlaces)
+        return Response(
+            {"aplicado": aplicar, "anonimizacion": anonimizacion, "enlaces": enlaces},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR if fallo else status.HTTP_200_OK,
+        )
 
 
 # ---------------------------------------------------------------------------

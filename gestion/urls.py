@@ -40,6 +40,7 @@ api_urls = [
     path("reservas/<int:pk>/checkin-digital/", api_checkin.CheckinDigitalEstadoView.as_view(), name="api-checkin-digital"),
     path("reservas/<int:pk>/checkin-digital/enviar/", api_checkin.EnviarEnlaceCheckinView.as_view(), name="api-checkin-digital-enviar"),
     path("booking/webhook/", api.WebhookBookingView.as_view(), name="api-booking-webhook"),
+    path("tareas/diarias/", api.TareasDiariasView.as_view(), name="api-tareas-diarias"),
     # Cobros: panel de cuenta de la reserva, caja y reembolsos
     path("reservas/<int:pk>/cuenta/", api_cobros.CuentaReservaView.as_view(), name="api-cuenta"),
     path("reservas/<int:pk>/cuenta/pagos/", api_cobros.RegistrarPagoView.as_view(), name="api-cuenta-pagos"),

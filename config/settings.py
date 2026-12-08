@@ -206,6 +206,7 @@ REST_FRAMEWORK = {
         "publico_fotos": "600/minute",  # sitio web: imágenes (cada página carga varias)
         "publico_reserva": "10/hour",   # sitio web: solicitudes de reserva (evita bloquear fechas con spam)
         "webhook": "120/minute",  # avisos de Booking.com
+        "tareas": "10/hour",      # tareas diarias (automatización)
     },
     "NUM_PROXIES": NUM_PROXIES or None,
     "EXCEPTION_HANDLER": "gestion.api.manejador_excepciones",
@@ -237,6 +238,8 @@ HUESPED_RETENCION_DIAS = config("HUESPED_RETENCION_DIAS", default=365, cast=int)
 ARCHIVO_MAX_BYTES = config("ARCHIVO_MAX_MB", default=5, cast=int) * 1024 * 1024
 # Secreto compartido para la firma HMAC del webhook de Booking.com (RNF-SEG-09).
 BOOKING_WEBHOOK_SECRET = config("BOOKING_WEBHOOK_SECRET", default="")
+# Token de la automatización que dispara las tareas diarias. Vacío = el endpoint queda desactivado.
+TAREAS_TOKEN = config("TAREAS_TOKEN", default="")
 BOOKING_API_BASE_URL = config("BOOKING_API_BASE_URL", default="https://mock.booking.local/api")
 BOOKING_API_MOCK_FORZAR_ERROR = config("BOOKING_API_MOCK_FORZAR_ERROR", default=False, cast=bool)
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versión del documento | 1.1 (agrega la ejecución 2, sección 7.5) |
+| Versión del documento | 1.2 (agrega la ejecución 3, sección 7.6) |
 | Fecha de ejecución | 18-11-2026 |
 | Rama / commit base | Ejecución 1: `88dd453` · Ejecución 2: `f4d3d48` |
 | Responsable | Equipo Hostal Terra |
@@ -297,6 +297,23 @@ Se concretaron exactamente tantas ventas como unidades había. El stock nunca qu
 
 **Veredicto de la ejecución 2:** cumple todos los criterios de aceptación.
 
+### 7.6 Ejecución 3 (08-12-2026, tareas diarias y módulo tributario)
+
+Se agregaron `test_tributario.py` (reglas de exención de IVA y documentos del SII) y
+`test_tareas_diarias.py` (endpoint de tareas diarias y envío de enlaces de check-in).
+
+| Métrica | Antes de los cambios | Ejecución 3 |
+|---|---|---|
+| Tests `manage.py test` | 217 (2 módulos de pytest sin cargar, D-05) | 231 |
+| Tests `pytest` | 229 | **245** (más 70 subtests) |
+| Fallos con `pytest` | 0 | 0 |
+| Cobertura global | 85 % | **87 %** |
+| `models/tributario.py` | 60 % | 100 % |
+| `enviar_enlaces_checkin` | 0 % | 92 % |
+
+Además, `check --deploy` y `makemigrations --check` no reportan problemas. En esta ejecución no se
+repitieron las pruebas de carga: siguen vigentes las cifras de las secciones 7.3 y 7.5.
+
 ## 8. Discrepancias entre lo esperado y lo obtenido
 
 | ID | Discrepancia | Causa | Impacto | Estado |
@@ -313,9 +330,13 @@ Se concretaron exactamente tantas ventas como unidades había. El stock nunca qu
 | D-10 | `/api/reportes/` sube de p50 130 ms a p95 890 ms bajo estrés | Agregaciones sobre todo el período en cada petición, sin caché | Bajo: solo la administradora lo usa | Abierto (R-04) |
 | D-11 | Las pruebas unitarias no pueden demostrar el anti-overbooking concurrente | SQLite ignora `select_for_update()`; el bloqueo solo actúa en PostgreSQL | Medio: el riesgo más grave del negocio | **Cubierto** con la prueba de competencia de Locust sobre PostgreSQL (sección 7.3) |
 | D-12 | El stock de servicios secundarios (CU-05) tiene 50 % de cobertura | El POS no tiene pantalla y sus casos (descuento atómico, devolución, stock insuficiente) no se probaron de forma aislada | Medio | **Corregido** en la ejecución 2: 90 % y prueba de concurrencia (7.5) |
-| D-13 | Comandos `cargar_demo` y `sincronizar_booking` con 0 % de cobertura; `tributario.py` 60 % | Sin pruebas propias | Bajo/Medio | **Parcial**: los comandos ya están cubiertos (95–100 %); `tributario.py` sigue en 60 % (R-02) |
+| D-13 | Comandos `cargar_demo` y `sincronizar_booking` con 0 % de cobertura; `tributario.py` 60 % | Sin pruebas propias | Bajo/Medio | **Corregido**: comandos cubiertos (ejecución 2) y `tributario.py` al 100 % (ejecución 3) |
 | D-14 | Se esperaba que el check-out dejara la habitación «por limpiar», pero queda con el estado de limpieza que tenía | `realizar_checkout()` solo cambia la reserva y la retención; no toca `Habitacion.estado_limpieza` | Bajo: la recepcionista debe marcarla a mano en Habitaciones; el Panel del día no la muestra como pendiente | **Corregido** (R-10): `registrar_checkout()` marca la habitación `SUCIA` en la misma transacción, salvo que esté en `MANTENIMIENTO`; 2 tests nuevos (145 en total). Encontrado al construir la pantalla de check-out |
 | D-15 | Las pantallas nuevas (Panel del día, check-in/out y Auditoría) no se probaron en un navegador | No hay pruebas end-to-end de la SPA; se verificaron con la compilación y con tests de API de la misma secuencia de llamadas (CP-CHK-06) | Medio: un error solo visual o de interacción (por ejemplo, el lienzo de firma en una tablet) no se detectaría | Abierto (R-08); revisión manual pendiente |
+| D-19 | Las fotos de habitación se borran en cascada, cuando la regla general de las claves foráneas es `RESTRICT` o `SET_NULL` | Una foto no tiene sentido ni valor histórico sin su habitación (composición) | Bajo: una habitación con reservas no se puede borrar, así que no se pierde historial | **Aceptado por diseño** |
+| D-21 | La anonimización al año (RF-22) se ejecutaba solo a mano | No había tarea periódica | Medio: riesgo de conservar datos más allá del plazo (Ley N° 21.719) | **Implementado, falta activar** (R-11): `POST /api/tareas/diarias/` y `.github/workflows/tareas-diarias.yml` |
+
+Los identificadores D-19 y D-21 siguen la numeración del informe final.
 
 ## 9. Análisis
 
@@ -331,16 +352,16 @@ Se concretaron exactamente tantas ventas como unidades había. El stock nunca qu
   (login y reportes) se explican por decisiones conocidas.
 - **Concurrencia demostrada en los dos recursos escasos.** Habitaciones (ejecución 1) y stock
   (ejecución 2) resistieron miles de intentos simultáneos sin sobreventa.
-- **Deuda principal.** Hay dos estilos de test (D-05), el módulo tributario tiene 60 % de cobertura
-  (D-13), falta la prueba de las pantallas en un navegador (D-15), el check-out no marca la habitación
-  para limpieza (D-14) y el entorno local difiere de producción en la versión de Python (D-08).
+- **Deuda principal.** Hay dos estilos de test (D-05), faltan pruebas automatizadas de las pantallas en
+  un navegador (D-15), el entorno local difiere de producción en la versión de Python (D-08) y falta
+  activar las tareas diarias en producción (D-21).
 
 ## 10. Recomendaciones de mejora continua
 
 | ID | Recomendación | Prioridad | Discrepancia |
 |---|---|---|---|
 | R-01 | ~~Pruebas de `ConsumoServicio` y competencia de Locust sobre el stock~~ **Hecho** en la ejecución 2 | Alta | D-12 |
-| R-02 | Pruebas del módulo tributario (exención de IVA, transiciones del documento, montos inmutables tras la emisión). *Los comandos ya se cubrieron en la ejecución 2.* | Media | D-13 |
+| R-02 | ~~Pruebas del módulo tributario~~ **Hecho** en la ejecución 3 | Media | D-13 |
 | R-03 | Unificar el estilo: migrar `test_utils*.py` a `TestCase` o adoptar pytest para toda la suite, y usar un solo comando en CI | Media | D-05 |
 | R-04 | Cachear el reporte por período (caché en BD ya configurada, invalidar al registrar pagos) o precalcular los meses cerrados | Baja | D-10 |
 | R-05 | Recrear el venv con Python 3.12 (`python3.12 -m venv .venv`) para igualar producción | Media | D-08 |
@@ -349,3 +370,4 @@ Se concretaron exactamente tantas ventas como unidades había. El stock nunca qu
 | R-08 | Agregar pruebas end-to-end de la SPA (por ejemplo, Playwright) para el flujo de reserva, check-in y cobro | Media | — |
 | R-09 | Repetir este protocolo antes de cada entrega y anexar una nueva sección 7 con la fecha, para comparar la tendencia de tiempos y de cobertura | Alta | — |
 | R-10 | ~~Al registrar el check-out, marcar la habitación como `SUCIA` dentro de la misma transacción~~ **Hecho** (la habitación aparece en «Habitaciones por preparar» del Panel del día) | Media | D-14 |
+| R-11 | Activar las tareas diarias: definir `TAREAS_TOKEN` en Render y en GitHub, revisar la simulación y luego definir la variable `TAREAS_APLICAR=1` | Alta | D-21 |
