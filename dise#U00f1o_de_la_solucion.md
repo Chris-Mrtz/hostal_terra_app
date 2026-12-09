@@ -123,7 +123,7 @@ La sincronización es **bidireccional**. La "API de Booking.com" es un mock inte
    quedan en el log del servidor).
             |
             v
-7. `python manage.py sincronizar_booking` (cada 15 min) reintenta los envíos
+7. `python manage.py sincronizar_booking` (pensado para ejecutarse cada 15 min; hoy se lanza a mano) reintenta los envíos
    fallidos, hasta 8 intentos (2 horas); después quedan para revisión manual.
 ```
 
