@@ -4,8 +4,8 @@
 |---|---|
 | Versión | 1.0 (08-12-2026) |
 | Vigencia | 12 meses; se revisa cada 6 meses |
-| Sistema | Django 5.2 + React 18, PostgreSQL, desplegado en Render (plan de pago) |
-| Contexto | Hostal de 6 habitaciones en Puerto Natales; temporada alta de octubre a marzo |
+| Sistema | Django 5.2 + React 18, PostgreSQL, desplegado en Render |
+| Contexto | Hostal de 6 habitaciones con máximo para 12 personas, en Puerto Natales; temporada alta de octubre a marzo |
 
 **Estado de cada medida:** ✅ ya funciona · 🟡 implementada, falta activar · ⬜ propuesta.
 

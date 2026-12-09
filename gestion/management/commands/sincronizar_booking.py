@@ -1,6 +1,6 @@
 """
 Sincronización periódica con Booking.com (RF-04, RF-21, RNF-04).
-En Render se ejecuta como Cron Job cada 15 minutos (PASO 4):
+Pensado para ejecutarse como Cron Job cada 15 minutos (PASO 4); hoy se lanza a mano:
 
     python manage.py sincronizar_booking
 """
