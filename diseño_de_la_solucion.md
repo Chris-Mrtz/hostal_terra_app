@@ -1,9 +1,9 @@
 **INACAP**
-Sede: [Punta Arenas]
-Carrera: [Analista Programadoryecto Integrado]
+Sede: Punta Arenas
+Carrera: Analista Programador
 Proyecto: Hostal Terra -Sistema de Gestión Integral (Proyecto de Título)
-Integrante(s): [Diomedes Trinidad, Christian Martínez, Julio Díaz]
-Docente guía: [Dennis ]
+Integrante(s): Diomedes Trinidad, Christian Martínez, Julio Díaz
+Docente guía: Dennis Armando Juarez Cantellano
 
 ---
 
@@ -59,7 +59,8 @@ Estructura interna en capas sobre una única app Django (`gestion`):
 
 - **Capa de Presentación:** tres interfaces que consumen la misma lógica.
   - **SPA React** (`frontend/` → compilada en `static/app/`), servida en `/app/` para el personal. Consume la **API REST** de DRF (`/api/`), con sesión de Django y CSRF.
-  - **Plantillas de Django:** login, registro de personal y portal público del huésped (`templates/`).
+  - **Portal del huésped y sitio público en React**, servidos por plantillas mínimas de Django (`portal.html`, `publico.html`).
+  - **Plantillas de Django:** login y registro de personal (`templates/`).
   - **Panel de administración de Django** (`/admin/`), para soporte técnico.
 - **Capa de Negocio:** las reglas de **una tabla** viven en los modelos (`Reserva.clean()/save()`, `ConsumoServicio`, `Huesped.asignar_documento()`). Las que **coordinan varios modelos** (check-in con firma, check-out, saldo, portal, webhook y conciliación con Booking.com, cobros, caja y reembolsos) viven en `services.py` y `services_cobros.py`. La sincronización con Booking.com se encapsula en los patrones GoF de `gestion/patterns.py`. Las vistas no contienen lógica de negocio.
 - **Capa de Datos (persistencia):** esquema **100% relacional en 3FN**. Por restricción explícita de diseño del proyecto **no se usan `JSONField`, `FileField` ni `ImageField`**: todo —incluyendo documentos de identidad cifrados y logs de sincronización— vive en columnas tipadas de tablas relacionales. SQLite en desarrollo; PostgreSQL en producción (requerido por el bloqueo pesimista `select_for_update()`).
@@ -70,7 +71,7 @@ Estructura interna en capas sobre una única app Django (`gestion`):
 - `config/`: `settings.py`, `urls.py`, `wsgi.py`/`asgi.py` — configuración del proyecto Django.
 - `gestion/` (única app Django):
 
-- `models/` — 17 tablas relacionales, organizadas por dominio (`alojamiento`, `huespedes`, `documentos`, `reservas`, `pagos`, `pasarelas`, `servicios`, `tributario`, `trazabilidad`, `usuarios`). También contiene 3 clases base abstractas: `ValidaAlGuardar` (fuerza `full_clean()` en `save()`), `RegistroInmutable` (tablas de solo INSERT) y `ArchivoBinario` (archivo cifrado en `BinaryField`).
+- `models/` — 20 tablas relacionales, organizadas por dominio (`alojamiento`, `huespedes`, `documentos`, `reservas`, `pagos`, `pasarelas`, `servicios`, `checkin`, `tributario`, `trazabilidad`, `usuarios`). También contiene 3 clases base abstractas: `ValidaAlGuardar` (fuerza `full_clean()` en `save()`), `RegistroInmutable` (tablas de solo INSERT) y `ArchivoBinario` (archivo cifrado en `BinaryField`).
 - `services.py`, `services_cobros.py` — reglas que coordinan varios modelos.
 - `api.py`, `api_cobros.py`, `serializers*.py` — API REST (DRF): un `ModelViewSet` por recurso y `APIView` para disponibilidad, calendario, reportes, panel del día, portal y webhook.
 - `views.py`, `forms.py` — páginas de Django: login con bloqueo, registro de personal, SPA y portal.
@@ -169,19 +170,19 @@ La sincronización es **bidireccional**. La "API de Booking.com" es un mock inte
 ## Paso 2: Diseño de Interfaces de Usuario (UI/UX)
 
 
-> **Estado actual:** la interfaz propia está implementada como una SPA en React (`/app/`) más plantillas de Django para el login, el registro y el portal del huésped. El panel de administración de Django queda solo como herramienta de soporte. Todos los procesos del alcance tienen pantalla; el Punto de venta quedó fuera de esta entrega (ver la tabla).
+> **Estado actual:** la interfaz propia está implementada como una SPA en React (`/app/`) el sitio público y el portal del huésped también en React, y plantillas de Django para el login y el registro. El panel de administración de Django queda solo como herramienta de soporte. Todos los procesos del alcance tienen pantalla, incluido el punto de venta.
 
 
 ### 1. Perfiles de Usuario y Funcionalidades Clave
 
 - **Administradora / Gerente** (`PerfilUsuario.rol = ADMIN`): acceso total — aprobación y gestión de usuarios, reportes financieros, auditoría, catálogo de servicios, habitaciones y borrado de registros.
-- **Recepcionista** (`PerfilUsuario.rol = RECEPCIONISTA`): acceso operativo — calendario, disponibilidad, reservas, huéspedes, check-in/out, cobros y caja.
-- **Huésped:** no es un rol de autenticación. Recibe un **enlace firmado** (`/portal/<token>/`, válido hasta su fecha de salida) para hacer el pre-registro (consentimiento, documento y escaneo) y consultar el catálogo de servicios.
+- **Recepcionista** (`PerfilUsuario.rol = RECEPCIONISTA`): acceso operativo — calendario, disponibilidad, reservas, huéspedes, check-in/out, cobros, caja y punto de venta.
+- **Huésped:** no es un rol de autenticación. Recibe un **enlace firmado** (`/portal/<token>/`, válido hasta su fecha de salida) para hacer el check-in digital (datos, documento, consentimiento y firma), ver el catálogo y, ya alojado, pedir servicios.
 
 
 ### 2. Estructura de Navegación y Jerarquía
 
-El menú superior se arma según el rol; el servidor vuelve a validar cada permiso (ocultar una pestaña no basta).
+El menú lateral se arma según el rol; el servidor vuelve a validar cada permiso (ocultar una opción no basta).
 
 | # | Pantalla | Rol | Funcionalidad | Estado |
 |---|---|---|---|---|
@@ -195,8 +196,9 @@ El menú superior se arma según el rol; el servidor vuelve a validar cada permi
 | 8 | **Reportes** | ADMIN | Ingresos, ticket promedio, ocupación y noches; por mes, canal y categoría; comparación con otro período; exportación CSV/PDF. | Implementada |
 | 9 | **Usuarios** | ADMIN | Aprobación de solicitudes de registro, roles y desactivación. | Implementada |
 | 10 | **Auditoría** | ADMIN | Dos pestañas de solo lectura: la bitácora de acciones (filtros por usuario, acción, tabla y fechas) y el registro de sincronización con Booking.com (por resultado y dirección). | Implementada |
-| — | **Punto de venta (POS)** | — | Venta y arriendo de servicios secundarios. | **Fuera del alcance** de esta entrega: el modelo, la API (`/api/consumos/`) y el descuento atómico de stock existen; la pantalla no. |
-| — | Login, registro y portal del huésped | Público | Plantillas de Django. | Implementadas |
+| 11 | **Servicios (punto de venta)** | Personal (catálogo: ADMIN) | Venta y arriendo con cargo a una reserva o venta directa, solicitudes del huésped, arriendos por devolver, historial y catálogo con fotos. La venta directa descuenta stock, pero su cobro no entra al arqueo de caja. | Implementada |
+| — | Login y registro de personal | Público | Plantillas de Django. | Implementadas |
+| — | Portal del huésped | Enlace firmado | React: check-in digital, catálogo y pedidos. | Implementada |
 
 
 ### 3. Diagrama de Navegación (Mapa del Sitio)
@@ -205,31 +207,32 @@ El menú superior se arma según el rol; el servidor vuelve a validar cada permi
 ```
 [ Login ] ----> [ Registro de personal ] (queda pendiente de aprobación)
     |
-    +--> [ /app/ SPA ]  (menú superior según rol)
+    +--> [ /app/ SPA ]  (menú lateral según rol)
             |
             +--> [ Calendario + Disponibilidad ] --> [ Formulario de reserva ]
             +--> [ Panel del día ] ----------------> [ Check-in (firma) / Check-out ]
             +--> [ Reservas ] ---------------------> [ Cuenta: pagos, comprobante PDF, reembolsos ]
             +--> [ Huéspedes ]  [ Habitaciones ]  [ Caja: apertura / arqueo ]
+            +--> [ Servicios: punto de venta, solicitudes, arriendos, catálogo ]
             +--> [ Reportes ] ---------------------> [ Exportar CSV / PDF ]          (ADMIN)
             +--> [ Usuarios ]  [ Auditoría ]                                         (ADMIN)
 
-[ Enlace firmado ] --> [ Portal del huésped: pre-registro + catálogo ]   (sin cuenta)
+[ Enlace firmado ] --> [ Portal del huésped: check-in digital + servicios + pedidos ]   (sin cuenta)
 ```
 
 
 ### 4. Lineamientos visuales
 
-- **Bootstrap 5** en todas las pantallas: el mismo menú de pestañas superior, tablas con encabezado claro, botones primarios para la acción principal y de contorno para las secundarias, y modales para los formularios (componentes comunes en `crud.jsx`).
+- **Bootstrap 5** en todas las pantallas: el mismo menú lateral agrupado, tablas con encabezado claro, botones primarios para la acción principal y de contorno para las secundarias, y modales para los formularios (componentes comunes en `crud.jsx`).
 - **Estados con insignias de color** consistentes en toda la app: verde = pagado/confirmado/limpia, amarillo = pendiente, rojo = fallido/mantenimiento, gris = anulado/cancelado.
 - **Montos en CLP** y **fechas** con el formato chileno (`Intl` con locale `es-CL`, en `formatos.js` y `fechas.js`).
 - **Mensajes en español**, siempre con la acción siguiente («Cancélela primero», «Abra la caja»). Los errores de validación del servidor se muestran junto al campo.
-- **Accesibilidad:** roles ARIA en pestañas, alertas y búsquedas, etiquetas en los botones de solo ícono y diseño responsivo (el menú pasa a varias líneas en pantallas angostas, como la tablet de recepción).
+- **Accesibilidad:** roles ARIA en pestañas, alertas y búsquedas, etiquetas en los botones de solo ícono y diseño responsivo (el menú lateral muestra solo iconos en tablet, como la de recepción, y es desplegable en el móvil).
 
 
 ## Paso 3: Modelo de Base de Datos — 100% Relacional (3FN)
 
-17 tablas en `gestion/models/` (más `auth_user` de Django y la tabla de caché `cache_hostal`), sin ningún campo JSON ni archivos en disco: los archivos van cifrados en columnas `BinaryField`.
+20 tablas en `gestion/models/` (más `auth_user` de Django y la tabla de caché `cache_hostal`), sin ningún campo JSON ni archivos en disco: los archivos van cifrados en columnas `BinaryField`.
 
 
 ### 1. Relaciones principales
@@ -249,6 +252,9 @@ Huesped          (1) ---- (N) DocumentoHuesped     (escaneo / firma; reserva opc
 Reserva          (1) ---- (1) DatosTributariosReserva
 Reserva          (1) ---- (N) DocumentoTributario (N) ---- (N) Pago   (tabla intermedia M:N)
 ServicioSecundario (1) -- (N) FotoServicio
+Habitacion       (1) ---- (N) FotoHabitacion       (CASCADE: la foto es parte de la habitación)
+Reserva          (1) -- (0..1) CheckinDigital      (inmutable, CASCADE)
+Reserva          (1) ---- (N) EnvioEnlaceCheckin   (inmutable; FK opcional, SET_NULL)
 Pago             (1) ---- (N) Reembolso
 Pago             (1) ---- (N) TransaccionPasarela  (inmutable: bitácora de la pasarela)
 SesionCaja       (1) ---- (N) Pago / Reembolso     (efectivo cobrado o devuelto en esa caja)
@@ -256,7 +262,7 @@ auth_user        (1) ---- (N) SesionCaja           (apertura y cierre, RESTRICT)
 EventoWebhookPago                                   (independiente; único por proveedor + id_evento)
 ```
 
-Todas las FK usan `RESTRICT` (o `SET_NULL` cuando el vínculo es opcional): no se borra en cascada nada que tenga valor contable o legal.
+Las FK usan `RESTRICT` (o `SET_NULL` cuando el vínculo es opcional): no se borra en cascada nada que tenga valor contable. Las excepciones con `CASCADE` son `PerfilUsuario`, `FotoHabitacion` y `CheckinDigital`.
 
 
 ### 2. Diccionario de entidades
@@ -393,12 +399,15 @@ Todas las FK usan `RESTRICT` (o `SET_NULL` cuando el vínculo es opcional): no s
 | fecha_hora | DateTimeField |
 
 
-#### Tablas agregadas en las etapas de cobros, archivos y tributario
+#### Tablas agregadas en las etapas de cobros, archivos, check-in y tributario
 
 | Tabla | Campos principales | Restricciones / índices |
 |---|---|---|
 | DOCUMENTO_HUESPED | huesped_id (FK RESTRICT), reserva_id (FK SET_NULL), tipo (DOCUMENTO_IDENTIDAD / FIRMA), contenido_cifrado (BinaryField AES-256-GCM), tipo_mime, tamano_bytes, hash_sha256 | `ck_doc_tipo`, `ck_doc_mime`, `ck_doc_tamano`; la firma exige reserva; no se modifica, se reemplaza |
 | FOTO_SERVICIO | servicio_id (FK RESTRICT), contenido (BinaryField), orden, tipo_mime, tamano_bytes, hash_sha256 | `uq_foto_servicio_orden`, `ck_foto_mime` (JPEG/PNG) |
+| FOTO_HABITACION | habitacion_id (FK CASCADE), contenido (BinaryField, pública), orden, descripcion, tipo_mime, tamano_bytes, hash_sha256 | JPEG sin metadatos EXIF; máximo 12 por habitación |
+| CHECKIN_DIGITAL *(inmutable)* | reserva_id (OneToOne), completado_en, hora_llegada_estimada, firma_incluida, version_consentimiento | Una sola vez por reserva |
+| ENVIO_ENLACE_CHECKIN *(inmutable)* | reserva_id (FK SET_NULL), canal, destinatario (correo enmascarado), motivo, estado, detalle_error, usuario_id, fecha_hora | `ix_envio_reserva_estado`, `ck_envio_*` |
 | SESION_CAJA | usuario_apertura_id, usuario_cierre_id, moneda, estado (ABIERTA / CERRADA), fondo_inicial, efectivo_esperado, efectivo_contado, diferencia, fechas | Una sola caja abierta por usuario y moneda (`UniqueConstraint` condicional) |
 | REEMBOLSO | pago_id (FK RESTRICT), monto, estado (PENDIENTE / COMPLETADO / FALLIDO), motivo, referencia_proveedor, sesion_caja_id, usuario_id | `ck_reembolso_*`; la suma no puede superar lo pagado |
 | TRANSACCION_PASARELA *(inmutable)* | pago_id, proveedor, operacion, token, orden_compra, resúmenes de solicitud y respuesta, codigo_http, exitosa, error | `ix_trx_proveedor_token`, `ix_trx_orden_compra`; solo INSERT |
@@ -426,7 +435,7 @@ Además, más de 30 `CheckConstraint` replican en la base de datos las reglas de
 
 - **Cifrado:** `Huesped.num_documento_cifrado` guarda `base64(nonce || ciphertext || tag)` de AES-256-GCM (autenticado, con AAD fijo `b"huesped.documento"`), generado por `seguridad.cifrar()`. Se usa AES-256-GCM directo y no Fernet porque Fernet cifra con AES-128.
 - **Blind index:** `Huesped.documento_hash` es un HMAC-SHA256 (clave derivada de `FIELD_ENCRYPTION_KEY`, dominio separado de la clave de cifrado) que permite detectar duplicados y buscar por documento **sin descifrar** ningún valor.
-- **Retención:** `fecha_retencion_max` se calcula como hoy + `HUESPED_RETENCION_DIAS` (365 días) y se extiende con cada check-out. Al vencer, el huésped se puede **anonimizar** (`Huesped.anonimizar()`), lo que conserva las reservas y los pagos sin datos personales. El comando `python manage.py anonimizar_huespedes` hace lo mismo con todos los vencidos; falta programarlo en producción.
+- **Retención:** `fecha_retencion_max` se calcula como hoy + `HUESPED_RETENCION_DIAS` (365 días) y se extiende con cada check-out. Al vencer, el huésped se puede **anonimizar** (`Huesped.anonimizar()`), lo que conserva las reservas y los pagos sin datos personales. El comando `python manage.py anonimizar_huespedes` hace lo mismo con todos los vencidos; la tarea diaria ya está definida (`.github/workflows/tareas-diarias.yml`); falta activarla en producción (`TAREAS_TOKEN` y `TAREAS_APLICAR=1`), porque sin eso no aplica cambios.
 - **Trazabilidad inmutable:** en vez de un almacén NoSQL/Key-Value, `LogSincronizacion` y `BitacoraAuditoria` son tablas relacionales normales que heredan de `RegistroInmutable`: `save()` lanza `PermissionDenied` ante cualquier UPDATE y `delete()` siempre falla.
 
 
@@ -444,7 +453,7 @@ Además, más de 30 `CheckConstraint` replican en la base de datos las reglas de
 
 > El Huésped no figura en la tabla porque no tiene cuenta: accede solo a su propia reserva mediante un enlace firmado (`django.core.signing`, con sal propia), válido mientras la reserva esté activa y hasta su fecha de salida.
 
-Los permisos se validan **en el servidor** (`gestion/permissions.py`): `EsPersonal`, `EsAdmin` y `PermisosPorAccionMixin` (permisos por acción, por ejemplo `{"destroy": [EsAdmin], "*": [EsPersonal]}`). Ocultar una pestaña del menú no basta: una petición directa a la API sin el rol responde 403. Una cuenta nueva nace inactiva (`is_active=False`) hasta que la administradora la aprueba.
+Los permisos se validan **en el servidor** (`gestion/permissions.py`): `EsPersonal`, `EsAdmin` y `PermisosPorAccionMixin` (permisos por acción, por ejemplo `{"destroy": [EsAdmin], "*": [EsPersonal]}`). Ocultar una opción del menú no basta: una petición directa a la API sin el rol responde 403. Una cuenta nueva nace inactiva (`is_active=False`) hasta que la administradora la aprueba.
 
 
 ### 2. Estándares de Validación, Autenticación y Autorización
@@ -468,4 +477,4 @@ Los permisos se validan **en el servidor** (`gestion/permissions.py`): `EsPerson
 - **Cifrado en reposo — contraseñas:** Argon2id como *hasher* primario (`PASSWORD_HASHERS`), con PBKDF2 como compatibilidad; longitud mínima de 10 caracteres.
 - **Cifrado en reposo — documento de identidad:** AES-256-GCM autenticado en la columna `Huesped.num_documento_cifrado` (no en un archivo ni directorio aparte); clave `FIELD_ENCRYPTION_KEY` de 32 bytes en base64 urlsafe, obligatoria en producción. En pantalla el documento se muestra enmascarado (`******785`).
 - **Cifrado en reposo — archivos:** escaneos, firmas y fotos con AES-256-GCM y un contexto propio por archivo (no se puede mover el cifrado de un registro a otro).
-- **Retención y anonimización:** `fecha_retencion_max` se extiende 365 días desde cada check-out. `Huesped.pendientes_de_anonimizar()` lista a los huéspedes con la retención vencida y sin reservas activas, y la administradora los **anonimiza** desde la API/SPA: se borran los datos personales y los archivos, y se conserva el historial contable. El comando `anonimizar_huespedes` (con `--simular`) la aplica a todos los vencidos. *Pendiente:* programarlo como tarea diaria en producción.
+- **Retención y anonimización:** `fecha_retencion_max` se extiende 365 días desde cada check-out. `Huesped.pendientes_de_anonimizar()` lista a los huéspedes con la retención vencida y sin reservas activas, y la administradora los **anonimiza** desde la API/SPA: se borran los datos personales y los archivos, y se conserva el historial contable. El comando `anonimizar_huespedes` (con `--simular`) la aplica a todos los vencidos. *Pendiente:* la tarea diaria ya está definida (`.github/workflows/tareas-diarias.yml`); falta activarla en producción (`TAREAS_TOKEN` y `TAREAS_APLICAR=1`), porque sin eso no aplica cambios.
