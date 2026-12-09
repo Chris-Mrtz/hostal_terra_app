@@ -10,7 +10,7 @@ una interfaz React, desarrollado como proyecto de grado y evaluado en la asignat
 (Evaluación 2). El código y los comentarios están en español; mantén ese idioma al editar
 docstrings, mensajes de validación y comentarios.
 
-Restricciones de diseño explícitas del proyecto (ver cabecera de `models.py`):
+Restricciones de diseño explícitas del proyecto (ver cabecera de `gestion/models/__init__.py`):
 - Esquema 100% relacional en 3FN: **no usar `JSONField`, `FileField` ni `ImageField`**. Los
   archivos (escaneos de documentos, firmas, fotos de servicios) se guardan **cifrados en la BD**
   como `BinaryField` (`ArchivoBinario` → `DocumentoHuesped`, `FotoServicio`, `FotoHabitacion`). Por eso no hay
@@ -40,10 +40,10 @@ hostal_terra_app/
 ├── diseño_de_la_solucion.md  # requisitos RF/RNF
 ├── config/                   # settings, urls, wsgi/asgi
 ├── gestion/                  # única app Django
-│   ├── models.py             # modelos y reglas por tabla
-│   ├── services.py           # reglas que coordinan varios modelos
-│   ├── api.py                # ViewSets/APIViews de DRF
-│   ├── serializers.py
+│   ├── models/               # paquete por dominio (reservas, huespedes, pagos...); todo se reexporta en __init__.py
+│   ├── services.py           # reglas que coordinan varios modelos (+ services_checkin, services_cobros)
+│   ├── api.py                # ViewSets/APIViews de DRF (+ api_checkin, api_cobros, api_publico)
+│   ├── serializers.py        # (+ serializers_checkin, serializers_cobros)
 │   ├── views.py              # CBV de Django: login, registro, SPA, portal
 │   ├── permissions.py        # roles y permisos
 │   ├── reportes.py           # agregaciones + export CSV/PDF
@@ -51,7 +51,7 @@ hostal_terra_app/
 │   ├── seguridad.py          # cifrado, blind index, RUT, IP del cliente
 │   ├── forms.py, signals.py, admin.py, apps.py
 │   ├── management/commands/  # cargar_demo, sincronizar_booking
-│   └── migrations/           # 0001 a 0004 (0004 = merge)
+│   └── migrations/           # 0001 a 0006 (0004 y 0006 = merge)
 ├── templates/                # base.html, registration/, gestion/ (spa.html, publico.html, portal.html)
 ├── frontend/                 # React + Vite (src/admin = panel, src/publico = sitio público)
 └── static/app/               # build de React, VERSIONADO en git
@@ -118,12 +118,17 @@ El build falla si esto se incumple.
 
 ### Capas
 
-Las reglas de **una tabla** viven en `models.py`; las que **coordinan varios modelos** (check-in
+Las reglas de **una tabla** viven en `gestion/models/`; las que **coordinan varios modelos** (check-in
 con firma, check-out, saldo, enlace firmado del portal, comprobante PDF, webhook de Booking,
 conciliación y reintentos, bitácora) viven en `services.py`. Las vistas no deben contener lógica
 de negocio.
 
-### Modelo de datos (`gestion/models.py`)
+### Modelo de datos (`gestion/models/`)
+
+El antiguo `models.py` es ahora un paquete con un módulo por dominio (`choices`, `base`, `usuarios`,
+`alojamiento`, `huespedes`, `reservas`, `documentos`, `servicios`, `pagos`, `pasarelas`, `tributario`,
+`trazabilidad`). `__init__.py` reexporta todo (`from .models import Pago` sigue funcionando) y documenta
+el orden de dependencias, que va en un solo sentido; **todo modelo nuevo debe registrarse ahí**.
 
 Clases base abstractas que marcan el comportamiento de persistencia:
 - `ValidaAlGuardar`: fuerza `full_clean()` dentro de `save()`, para que las reglas de negocio
@@ -243,15 +248,17 @@ catálogo y las solicitudes (RF-13). El catálogo se mira con el enlace; pedir e
 ```
 Reserva.save() -> (on_commit) -> reserva_subject.notificar(reserva, evento)
     -> SincronizadorBookingObserver -> ConexionBookingAPI + registro en LogSincronizacion
+    -> EnlaceCheckinObserver        -> services_checkin.enviar_enlace_automatico
 ```
 
 - **Singleton**: `ConexionBookingAPI` usa double-checked locking (`threading.Lock`) para
   garantizar una sola instancia por proceso; simula la extranet REST de Booking.com y guarda
   un historial acotado (`deque(maxlen=100)`).
 - **Observer**: `ReservaSubject` (instancia global `reserva_subject`) notifica sin dejar que un
-  observador roto rompa el flujo. `SincronizadorBookingObserver` es el único observador hoy
-  (`CREADA`/`CONFIRMADA` bloquean fechas, `CANCELADA` las libera) y siempre deja
-  trazabilidad en `LogSincronizacion`, incluso si la llamada «falla».
+  observador roto rompa el flujo. Hay dos observadores: `SincronizadorBookingObserver`
+  (`CREADA`/`CONFIRMADA` bloquean fechas, `CANCELADA` las libera; siempre deja trazabilidad en
+  `LogSincronizacion`, incluso si la llamada «falla») y `EnlaceCheckinObserver` (al `CONFIRMADA`,
+  envía el enlace del check-in digital si la llegada está dentro del plazo configurado).
 - Los observadores por defecto se registran en `GestionConfig.ready()` (`gestion/apps.py`)
   llamando a `registrar_observadores_por_defecto()`, no al importar el módulo: importante si
   agregas un observador nuevo.
