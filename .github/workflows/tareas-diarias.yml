@@ -31,7 +31,7 @@ jobs:
         run: |
           if [ -z "$TOKEN" ]; then echo "Falta el secret TAREAS_TOKEN: no se ejecuta nada."; exit 0; fi
           base=https://hostal-terra-app.onrender.com
-          # Render (plan gratuito) puede estar dormido: primero se despierta con una página liviana.
+          # Espera a que el servicio responda (puede estar reiniciando tras un despliegue).
           curl -s -o /dev/null --retry 5 --retry-delay 20 --retry-all-errors --max-time 120 "$base/login/"
           url="$base/api/tareas/diarias/"
           if [ "$APLICAR" = "true" ]; then url="$url?aplicar=1"; fi

@@ -121,6 +121,7 @@ export default function PublicoLayout() {
           <p className="tp-legal">
             <span>© {new Date().getFullYear()} {HOSTAL.nombre}</span>
             {/* El panel es una página aparte (otra plantilla de Django): enlace normal, no del router. */}
+            <Link to="/privacidad">Política de privacidad</Link>
             <a href="/app/">Acceso del personal</a>
           </p>
         </div>

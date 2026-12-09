@@ -305,6 +305,7 @@ export default function Reportes() {
 
   return (
     <>
+      <h1 className="h4 mb-3">Reportes</h1>
       <form className="card mb-3" onSubmit={generar}>
         <div className="card-body">
           <div className="row g-2 align-items-end">

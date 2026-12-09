@@ -1,5 +1,20 @@
 import React, { useEffect, useRef } from "react";
-import { HOSTAL } from "./publico/contenido.js";
+import { HOSTAL, PRIVACIDAD } from "./publico/contenido.js";
+
+// Texto único de privacidad: lo muestran este cuadro y la página /privacidad.
+export function TextoPrivacidad({ Titulo }) {
+  return (
+    <>
+      {PRIVACIDAD.map((s) => (
+        <section key={s.titulo}>
+          <Titulo>{s.titulo}</Titulo>
+          <p>{s.texto}</p>
+        </section>
+      ))}
+      <p>Para ejercer sus derechos escriba a <a href={`mailto:${HOSTAL.email}`}>{HOSTAL.email}</a> o consulte en recepción.</p>
+    </>
+  );
+}
 
 export default function ConsentimientoModal({ modo = "web", onCerrar }) {
   const ref = useRef(null);
@@ -15,7 +30,6 @@ export default function ConsentimientoModal({ modo = "web", onCerrar }) {
       ref={ref}
       className={`tp-consentimiento${modo === "panel" ? " tp-consentimiento-panel" : ""}`}
       aria-labelledby="r-consentimiento-titulo"
-      aria-describedby="r-consentimiento-intro"
       onClose={onCerrar}
       onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}
       onKeyDown={(e) => { if (e.key === "Escape") e.stopPropagation(); }}
@@ -31,27 +45,7 @@ export default function ConsentimientoModal({ modo = "web", onCerrar }) {
           </button>
         </header>
         <div className="tp-consentimiento-texto">
-          <p id="r-consentimiento-intro">
-            {HOSTAL.nombre} tratará sus datos personales para gestionar su solicitud de reserva y su estadía,
-            y para cumplir las obligaciones legales de registro de huéspedes.
-          </p>
-          <h3>Datos que utilizamos</h3>
-          <p>
-            Nombre y apellidos, nacionalidad, correo electrónico, teléfono si lo proporciona y datos del documento
-            de identidad. También usamos las fechas, habitación y cantidad de personas de la reserva. El número
-            de documento se guarda cifrado.
-          </p>
-          <h3>Uso y conservación</h3>
-          <p>
-            Los datos se utilizan para coordinar y administrar su alojamiento y no para otros fines. Se conservan
-            durante el plazo de retención aplicable y el necesario para cumplir obligaciones legales; vencido ese
-            plazo, se eliminan o se anonimizan.
-          </p>
-          <h3>Sus derechos</h3>
-          <p>
-            Puede solicitar acceso, rectificación, supresión u oponerse al tratamiento de sus datos en la recepción
-            del establecimiento. Este tratamiento se rige por las Leyes N° 19.628 y N° 21.719.
-          </p>
+          <TextoPrivacidad Titulo="h3" />
           <p className="tp-consentimiento-nota">
             {modo === "panel"
               ? "Este cuadro es informativo: no registra la aceptación en nombre del huésped. El huésped debe otorgar y registrar su consentimiento antes del check-in."

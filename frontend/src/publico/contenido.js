@@ -110,6 +110,17 @@ export const PREGUNTAS = [
   { p: "¿Qué pasa con mis datos personales?", r: "Los usamos solo para gestionar su estadía, según las Leyes N° 19.628 y N° 21.719. Se conservan por el plazo legal y luego se anonimizan." },
 ];
 
+// Política de privacidad. TEXTO BASE: debe revisarlo la asesoría legal del hostal antes de abrir reservas reales.
+// El plazo de conservación debe coincidir con HUESPED_RETENCION_DIAS (365 días).
+export const PRIVACIDAD = [
+  { titulo: "Qué datos pedimos", texto: "Nombre y apellidos, correo, teléfono si lo proporciona, nacionalidad y documento de identidad, además de las fechas, la habitación y la cantidad de personas de su reserva. En el check-in también la imagen del documento y su firma." },
+  { titulo: "Para qué los usamos", texto: "Para gestionar su reserva y alojamiento y cumplir las obligaciones legales de registro de huéspedes. No los usamos para otros fines." },
+  { titulo: "Cómo los protegemos", texto: "El número de documento, la imagen del documento y la firma se guardan cifrados. Solo accede el personal autorizado del hostal." },
+  { titulo: "Cuánto tiempo los conservamos", texto: "Hasta un año después de su estadía. Luego se eliminan o anonimizan; los registros contables se conservan según exige la ley." },
+  { titulo: "Dónde se alojan", texto: "En un proveedor de servicios en la nube que puede estar fuera de Chile." },
+  { titulo: "Sus derechos", texto: "Puede pedir acceso, rectificación, supresión u oposición sobre sus datos, según la Ley N° 19.628 y su reforma, la Ley N° 21.719." },
+];
+
 export const urlComoLlegar = (direccion) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${direccion}, Chile`)}`;
 

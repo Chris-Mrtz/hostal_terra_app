@@ -170,7 +170,8 @@ Entidades principales:
   (habitaciones, huespedes, documentos, reservas, pagos, servicios, consumos, usuarios) más
   vistas de solo lectura (sincronizacion, auditoria) y `APIView` para `sesion`,
   `disponibilidad`, `calendario`, `reportes` (+ `reportes/exportar/` CSV/PDF), `panel-dia`,
-  `portal/<token>/...` y `booking/webhook/` (firmado con HMAC). Autenticación por sesión de
+  `portal/<token>/...`, `booking/webhook/` (firmado con HMAC) y `tareas/diarias/` (token `TAREAS_TOKEN`; sin
+  `?aplicar=1` solo simula; la llama `.github/workflows/tareas-diarias.yml`). Autenticación por sesión de
   Django (cookie HttpOnly + CSRF), paginación de 25 y throttling por tipo (anon, user, portal,
   webhook, publico, publico_reserva).
 - **API pública del sitio** (`api_publico.py`, bajo `/api/publico/`, sin sesión): `habitaciones/`,
@@ -207,7 +208,7 @@ barras de Bootstrap y tablas.
 
 App React 18 + Vite + Bootstrap + React Router, compilada a `static/app/` con nombres fijos. `App.jsx` solo
 reparte rutas: `/app/*` es el panel (`admin/AdminApp.jsx`, carga diferida; la sección activa sale de la URL) y el
-resto es el sitio público (`publico/`: Inicio, Habitaciones, Reservar, Nosotros, Historia, Ubicación, Contacto).
+resto es el sitio público (`publico/`: Inicio, Habitaciones, Reservar, Nosotros, Historia, Ubicación, Contacto, Privacidad).
 Django decide la plantilla (`spa.html` con sesión en `/app/`, `publico.html` sin sesión en el resto) y el servidor
 es quien protege: ocultar rutas en React no es seguridad. Textos y contacto del sitio: `publico/contenido.js`.
 Estilos del sitio bajo `.tp` (`publico/publico.css`) para no afectar al panel. Pantallas del panel: calendario, disponibilidad, formulario de reserva,
@@ -278,7 +279,7 @@ Reserva.save() -> (on_commit) -> reserva_subject.notificar(reserva, evento)
 - Caché en BD (`DatabaseCache`, tabla `cache_hostal`); requiere `createcachetable`.
 - Zona horaria `America/Punta_Arenas`, locale `es-cl`.
 - Parámetros propios: `HUESPED_RETENCION_DIAS`, `ARCHIVO_MAX_MB`, `BOOKING_WEBHOOK_SECRET`,
-  `BOOKING_API_BASE_URL`, `BOOKING_API_MOCK_FORZAR_ERROR`, `NUM_PROXIES`.
+  `BOOKING_API_BASE_URL`, `BOOKING_API_MOCK_FORZAR_ERROR`, `NUM_PROXIES`, `TAREAS_TOKEN`.
 
 ### Admin (`gestion/admin.py`)
 
@@ -291,8 +292,8 @@ Reserva.save() -> (on_commit) -> reserva_subject.notificar(reserva, evento)
 
 ## Despliegue (Render)
 
-URL pública: https://hostal-terra-app.onrender.com/login/ (plan gratuito: el servicio se
-suspende por inactividad y la primera carga tarda).
+URL pública: https://hostal-terra-app.onrender.com/login/ (plan de pago). Mantención, respaldos y
+hoja de ruta en `docs/plan_de_mantencion.md`.
 
 `build.sh` instala dependencias, ejecuta `collectstatic`, `migrate`, `createcachetable` y
 `createsuperuser --no-input` (toma `DJANGO_SUPERUSER_*` del entorno; si ya existe, lo omite).
