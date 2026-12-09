@@ -5,6 +5,7 @@ import { Alerta, AvisoFlotante, Cargando, Casilla, ConfirmarModal, Entrada, Moda
 import { clp, larga, noches, sumarDias } from "../fechas.js";
 import { DialogoCheckin, DialogoCheckout } from "./Recepcion.jsx";
 import EnlaceCheckin from "../publico/EnlaceCheckin.jsx";
+import ConsentimientoModal from "../ConsentimientoModal.jsx";
 
 const ESTADOS = [["", "Todos los estados"], ["PENDIENTE", "Pendiente"], ["CONFIRMADA", "Confirmada"], ["CHECKIN", "Check-in"], ["CHECKOUT", "Check-out"], ["CANCELADA", "Cancelada"]];
 const CANALES = [["DIRECTA", "Directa"], ["WEB", "Pre-registro web"], ["BOOKING", "Booking.com"]];
@@ -189,6 +190,7 @@ function FormularioReservaCrud({ reserva, onCerrar, onGuardado }) {
     cantidad_huespedes: reserva?.cantidad_huespedes ?? 2, canal_origen: reserva?.canal_origen ?? "DIRECTA",
   });
   const [confirmarAlCrear, setConfirmarAlCrear] = useState(true);
+  const [mostrarConsentimiento, setMostrarConsentimiento] = useState(false);
   const [habitaciones, setHabitaciones] = useState([]);
   const { enviando, error, ejecutar } = useEnvio();
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
@@ -232,10 +234,20 @@ function FormularioReservaCrud({ reserva, onCerrar, onGuardado }) {
   }
 
   return (
-    <Modal titulo={edicion ? `Editar reserva ${reserva.codigo_reserva}` : "Nueva reserva"} onCerrar={onCerrar} onEnviar={enviar}
-           enviando={enviando} textoEnviar={edicion ? "Guardar cambios" : "Crear reserva"} grande>
+    <>
+      <Modal titulo={edicion ? `Editar reserva ${reserva.codigo_reserva}` : "Nueva reserva"} onCerrar={onCerrar} onEnviar={enviar}
+             enviando={enviando} textoEnviar={edicion ? "Guardar cambios" : "Crear reserva"} grande>
       {error && <Alerta>{error.texto}</Alerta>}
       {alojado && <Alerta tipo="info">Con el huésped alojado solo se puede cambiar la fecha de salida y la cantidad de huéspedes.</Alerta>}
+
+      {!edicion && (
+        <div className="alert alert-info py-2">
+          El consentimiento del huésped se registra antes del check-in.{" "}
+          <button type="button" className="btn btn-link p-0 align-baseline" onClick={() => setMostrarConsentimiento(true)}>
+            Leer consentimiento informado
+          </button>
+        </div>
+      )}
 
       <h3 className="fs-6">Huésped</h3>
       <SelectorHuesped valor={huesped} onCambio={setHuesped} deshabilitado={alojado} error={campo("huesped")} />
@@ -264,6 +276,8 @@ function FormularioReservaCrud({ reserva, onCerrar, onGuardado }) {
 
       {hab && n > 0 && <div className="border rounded p-2 bg-body-tertiary mb-3">{n} noche(s) × {clp(hab.precio_noche)} = <strong>{clp(hab.precio_noche * n)}</strong></div>}
       {!edicion && <Casilla id="rv-conf" etiqueta="Confirmar la reserva al crearla" marcado={confirmarAlCrear} onCambio={setConfirmarAlCrear} />}
-    </Modal>
+      </Modal>
+      {mostrarConsentimiento && <ConsentimientoModal modo="panel" onCerrar={() => setMostrarConsentimiento(false)} />}
+    </>
   );
 }

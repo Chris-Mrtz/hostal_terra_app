@@ -113,7 +113,7 @@ export const PREGUNTAS = [
 // Política de privacidad. TEXTO BASE: debe revisarlo la asesoría legal del hostal antes de abrir reservas reales.
 // El plazo de conservación debe coincidir con HUESPED_RETENCION_DIAS (365 días).
 export const PRIVACIDAD = [
-  { titulo: "Qué datos pedimos", texto: "Nombre, correo, teléfono, nacionalidad y documento de identidad. En el check-in también la imagen del documento y su firma." },
+  { titulo: "Qué datos pedimos", texto: "Nombre y apellidos, correo, teléfono si lo proporciona, nacionalidad y documento de identidad, además de las fechas, la habitación y la cantidad de personas de su reserva. En el check-in también la imagen del documento y su firma." },
   { titulo: "Para qué los usamos", texto: "Para gestionar su reserva y alojamiento y cumplir las obligaciones legales de registro de huéspedes. No los usamos para otros fines." },
   { titulo: "Cómo los protegemos", texto: "El número de documento, la imagen del documento y la firma se guardan cifrados. Solo accede el personal autorizado del hostal." },
   { titulo: "Cuánto tiempo los conservamos", texto: "Hasta un año después de su estadía. Luego se eliminan o anonimizan; los registros contables se conservan según exige la ley." },

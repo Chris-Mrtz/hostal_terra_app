@@ -35,8 +35,8 @@ export default defineConfig({
         manualChunks(id) {
           // Cada icono se queda en el paquete que lo usa. El panel y el sitio público no deben compartir iconos.
           if (id.includes("/node_modules/") && !id.includes("/bootstrap-icons/")) return "vendor";
-          // usoPublico.js lo usan el sitio público y el panel (lista de países).
-          if (["api.js", "fechas.js", "formatos.js", "rut.js", "publico/usoPublico.js"].some((archivo) => id.endsWith(`/src/${archivo}`))) {
+          // Estos módulos los usan tanto la entrada pública como los paquetes diferidos del panel.
+          if (["api.js", "fechas.js", "formatos.js", "rut.js", "ConsentimientoModal.jsx", "publico/usoPublico.js"].some((archivo) => id.endsWith(`/src/${archivo}`))) {
             return "shared";
           }
         },

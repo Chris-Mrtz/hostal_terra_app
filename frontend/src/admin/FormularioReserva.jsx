@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api, ErrorApi } from "../api.js";
 import { clp, larga } from "../fechas.js";
+import ConsentimientoModal from "../ConsentimientoModal.jsx";
 import { usePaises } from "../publico/usoPublico.js";
 
 const VACIO = { nombres: "", apellidos: "", nacionalidad: "", email: "", telefono: "" };
@@ -17,6 +18,7 @@ export default function FormularioReserva({ habitacion, desde, hasta, noches, hu
   const [confirmar, setConfirmar] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null); // {texto, campos, conflicto}
+  const [mostrarConsentimiento, setMostrarConsentimiento] = useState(false);
   const { paises, error: errorPaises } = usePaises();
 
   useEffect(() => {
@@ -68,9 +70,10 @@ export default function FormularioReserva({ habitacion, desde, hasta, noches, hu
   }
 
   return (
-    <div className="modal d-block modal-fondo" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="titulo-reserva">
-      <div className="modal-dialog modal-lg">
-        <form className="modal-content" onSubmit={enviar} noValidate>
+    <>
+      <div className="modal d-block modal-fondo" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="titulo-reserva">
+        <div className="modal-dialog modal-lg">
+          <form className="modal-content" onSubmit={enviar} noValidate>
           <div className="modal-header">
             <h2 className="modal-title fs-5" id="titulo-reserva">Confirmar reserva</h2>
             <button type="button" className="btn-close" aria-label="Cerrar" onClick={onCerrar} />
@@ -105,6 +108,13 @@ export default function FormularioReserva({ habitacion, desde, hasta, noches, hu
                   <label htmlFor="r-confirmar" className="form-check-label">Confirmar la reserva al crearla</label>
                 </div>
               </div>
+            </div>
+
+            <div className="alert alert-info py-2 mb-3">
+              El consentimiento del huésped se registra antes del check-in.{" "}
+              <button type="button" className="btn btn-link p-0 align-baseline" onClick={() => setMostrarConsentimiento(true)}>
+                Leer consentimiento informado
+              </button>
             </div>
 
             <h3 className="fs-6">Huésped</h3>
@@ -162,8 +172,10 @@ export default function FormularioReserva({ habitacion, desde, hasta, noches, hu
             <button type="button" className="btn btn-outline-secondary" onClick={onCerrar}>Cancelar</button>
             <button type="submit" className="btn btn-primary" disabled={enviando}>{enviando ? "Guardando…" : "Confirmar reserva"}</button>
           </div>
-        </form>
+          </form>
+        </div>
       </div>
-    </div>
+      {mostrarConsentimiento && <ConsentimientoModal modo="panel" onCerrar={() => setMostrarConsentimiento(false)} />}
+    </>
   );
 }

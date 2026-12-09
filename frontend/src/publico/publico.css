@@ -318,3 +318,26 @@
   .tp-btn { transition: none; }
   .tp .tp-hero .tp-busqueda .tp-btn:hover { transform: none; }
 }
+
+/* Consentimiento informado */
+.tp-consentimiento { width: min(720px, calc(100vw - 2rem)); max-height: min(88vh, 760px); padding: 0; border: 0; border-radius: 12px; background: var(--tp-blanco, #fbfcfb); color: var(--tp-calafate, #111921); box-shadow: 0 24px 64px rgba(0, 0, 0, .35); }
+.tp-consentimiento::backdrop { background: rgba(8, 12, 17, .78); }
+.tp-consentimiento-cuerpo { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: inherit; }
+.tp-consentimiento-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.4rem 1.6rem 1rem; border-bottom: 1px solid var(--tp-niebla, var(--bs-border-color, #d3dddb)); }
+.tp-consentimiento-cab h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); }
+.tp-consentimiento-etiqueta { margin: 0 0 .35rem !important; color: var(--tp-estrecho-osc, #24565d); font-size: .85rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.tp-consentimiento-cerrar { flex: none; min-height: 44px; padding: .4rem .8rem; border: 2px solid var(--tp-calafate, #111921); border-radius: 4px; background: transparent; color: var(--tp-calafate, #111921); font: 600 .95rem var(--tp-cuerpo, system-ui, sans-serif); cursor: pointer; }
+.tp-consentimiento-cerrar:hover { background: var(--tp-calafate, #111921); color: var(--tp-escarcha, #eef2f0); }
+.tp-consentimiento-texto { overflow-y: auto; padding: 1rem 1.6rem; }
+.tp-consentimiento-texto p { max-width: none; }
+.tp-consentimiento-texto h3 { margin: 1.1rem 0 .35rem; font: 600 1.05rem var(--tp-cuerpo, system-ui, sans-serif); letter-spacing: 0; }
+.tp-consentimiento-nota { padding: .75rem 1rem; border-left: 3px solid var(--tp-estrecho, #2f6f78); background: var(--tp-escarcha, #eef2f0); font-size: .95rem; }
+.tp-consentimiento-pie { display: flex; justify-content: flex-end; padding: .9rem 1.6rem 1.2rem; border-top: 1px solid var(--tp-niebla, var(--bs-border-color, #d3dddb)); }
+.tp-consentimiento-ayuda { margin: .35rem 0 0 2rem !important; color: var(--tp-tenue); font-size: .9rem; }
+@media (max-width: 599px) {
+  .tp-consentimiento-cab { padding: 1rem 1rem .8rem; }
+  .tp-consentimiento-cerrar { font-size: .85rem; }
+  .tp-consentimiento-texto { padding: .8rem 1rem; }
+  .tp-consentimiento-pie { padding: .8rem 1rem 1rem; }
+  .tp-consentimiento-ayuda { margin-left: 0 !important; }
+}
