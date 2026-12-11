@@ -49,6 +49,7 @@ api_urls = [
     path("caja/", api_cobros.CajaView.as_view(), name="api-caja"),
     path("caja/abrir/", api_cobros.AbrirCajaView.as_view(), name="api-caja-abrir"),
     path("caja/<int:pk>/cerrar/", api_cobros.CerrarCajaView.as_view(), name="api-caja-cerrar"),
+    path("pruebas/multiples-opciones/", api_pruebas.MultiplesOpcionesView.as_view(), name="api-pruebas-300"),
 ]
 
 urlpatterns = [
