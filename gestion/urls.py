@@ -3,7 +3,7 @@ from rest_framework.routers import DefaultRouter
 from django.views.generic.base import RedirectView
 from django.contrib.staticfiles.storage import staticfiles_storage
 
-from . import api, api_checkin, api_cobros, api_publico, views
+from . import api, api_checkin, api_cobros, api_publico, views, api_pruebas
 
 router = DefaultRouter()
 router.register("habitaciones", api.HabitacionViewSet, basename="habitacion")

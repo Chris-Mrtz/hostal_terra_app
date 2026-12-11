@@ -6,6 +6,7 @@ de modo que el mismo código corre en desarrollo (SQLite) y en PaaS (PostgreSQL)
 """
 import base64
 import hashlib
+import os
 from pathlib import Path
 
 import dj_database_url
@@ -270,3 +271,4 @@ EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=True, cast=bool)
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="Hostal Terra <no-responder@localhost>")
+HABILITAR_VISTAS_PRUEBA = os.environ.get("HABILITAR_VISTAS_PRUEBA") == "1"
