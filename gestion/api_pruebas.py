@@ -11,11 +11,12 @@ class MultiplesOpcionesView(APIView):
     """Vista SOLO para pruebas: responde 300 Multiple Choices."""
     permission_classes = [AllowAny]
 
-    def get(self, request):
-        # Interruptor: si no se activa por variable de entorno, la ruta no existe.
+    def get(self, request, codigo):
         if not getattr(settings, "HABILITAR_VISTAS_PRUEBA", False):
-            raise Http404
-
+            return Response({"detail": "Interruptor apagado: falta HABILITAR_VISTAS_PRUEBA=1"}, status=404)
+        if codigo not in self.CODIGOS:
+            return Response({"detail": f"Código {codigo} no soportado"}, status=404)
+    
         opciones = [
             {"nombre": "Habitaciones", "url": request.build_absolute_uri(reverse("api-publico-habitaciones"))},
             {"nombre": "Países", "url": request.build_absolute_uri(reverse("api-publico-paises"))},
@@ -40,7 +41,9 @@ class ErrorServidorView(APIView):
 
     def get(self, request, codigo):
         if not getattr(settings, "HABILITAR_VISTAS_PRUEBA", False):
-            raise Http404
+            return Response({"detail": "Interruptor apagado: falta HABILITAR_VISTAS_PRUEBA=1"}, status=404)
+        if codigo not in self.CODIGOS:
+            return Response({"detail": f"Código {codigo} no soportado"}, status=404)
         if codigo not in self.CODIGOS:
             raise Http404
         if codigo == 500:
