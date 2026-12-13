@@ -26,3 +26,27 @@ class MultiplesOpcionesView(APIView):
         )
         respuesta["Location"] = opciones[0]["url"]  # opción preferida (opcional según el RFC)
         return respuesta
+
+class ErrorServidorView(APIView):
+    """Vista SOLO para pruebas: simula errores 5xx."""
+    permission_classes = [AllowAny]
+    CODIGOS = {
+        500: "Error interno del servidor.",
+        501: "Funcionalidad no implementada.",
+        502: "Puerta de enlace incorrecta.",
+        503: "Servicio no disponible temporalmente.",
+        504: "Tiempo de espera agotado en la puerta de enlace.",
+    }
+
+    def get(self, request, codigo):
+        if not getattr(settings, "HABILITAR_VISTAS_PRUEBA", False):
+            raise Http404
+        if codigo not in self.CODIGOS:
+            raise Http404
+        if codigo == 500:
+            # Fallo real: una excepción sin capturar
+            raise RuntimeError("Error 500 provocado a propósito para pruebas")
+        respuesta = Response({"detail": self.CODIGOS[codigo]}, status=codigo)
+        if codigo == 503:
+            respuesta["Retry-After"] = "30"
+        return respuesta
