@@ -271,4 +271,4 @@ EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=True, cast=bool)
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="Hostal Terra <no-responder@localhost>")
-HABILITAR_VISTAS_PRUEBA = os.environ.get("HABILITAR_VISTAS_PRUEBA") == "1"
+HABILITAR_VISTAS_PRUEBA = True
