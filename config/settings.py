@@ -64,6 +64,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "gestion.middleware.content_security_policy",
     "whitenoise.middleware.WhiteNoiseMiddleware",  # estáticos en PaaS
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
