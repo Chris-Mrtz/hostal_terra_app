@@ -271,4 +271,5 @@ EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=True, cast=bool)
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="Hostal Terra <no-responder@localhost>")
-HABILITAR_VISTAS_PRUEBA = True
+# Vistas de prueba de códigos HTTP (/api/pruebas/): apagadas salvo que el entorno las active (OWASP A02).
+HABILITAR_VISTAS_PRUEBA = config("HABILITAR_VISTAS_PRUEBA", default=False, cast=bool)
